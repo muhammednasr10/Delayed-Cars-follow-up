@@ -1,5 +1,35 @@
-import type { QualityNote8D } from '../Types/qualityNote'
+import type { InternalQualityIssue } from '../Types/internalQuality'
+import type { TeamMission } from '../Types/mission'
+import { EMPTY_QUALITY_NOTE_8D, type QualityNote8D } from '../Types/qualityNote'
 import { parseQualityNoteFishbone, qualityNoteFishboneHasCauses } from './qualityNoteFishbone'
+
+/** Temporary IQ card from a linked mission so study/recurrence can open before fetch finishes. */
+export function internalQualityStubFromMission(row: TeamMission): InternalQualityIssue | null {
+  const id = row.sourceInternalQualityId?.trim()
+  if (!id) return null
+  const rawTitle = String(row.title ?? '').trim()
+  const title = rawTitle.replace(/^جودة داخلية\s*[—–-]\s*/i, '').trim() || rawTitle || id
+  const createdAt = row.createdAt || new Date().toISOString()
+  const updatedAt = row.updatedAt || createdAt
+  return {
+    id,
+    issueNumber: null,
+    problemType: title,
+    problem: String(row.description ?? '').trim() || title,
+    reportingWorkshop: '',
+    reportingOrgUnitId: null,
+    problemCase: 'individual',
+    vehicleModelIds: [],
+    firstReportedAt: createdAt,
+    status: 'open',
+    studyNotes: '',
+    study8d: { ...EMPTY_QUALITY_NOTE_8D },
+    studyCount: 0,
+    lastStudyAt: null,
+    createdAt,
+    updatedAt
+  }
+}
 
 const STEPS = [
   'd1Team',

@@ -14,14 +14,17 @@ import {
   updateInternalQualityIssue,
   updateInternalQualityStudy
 } from '../../services/internalQualityService'
+import { getFactoryOrgUnits } from '../../services/factoryOrgService'
 import { listOpenInternalQualityMissions } from '../../services/missionService'
 import type { InternalQualityIssue, InternalQualityIssueInput, InternalQualityStudyPatch } from '../../Types/internalQuality'
 import type { ShortageMissionLink } from '../../Types/mission'
+import type { FactoryOrgUnit } from '../../Types/factoryOrg'
 import type { VehicleModel } from '../../Types/settings'
 import { getVehicleModels } from '../../services/settingsService'
 import { internalQualityStudyHasContent, nextStudyCounter } from '../../Utils/internalQualityStudy'
 
 const cell = 'table-cell text-center align-middle px-3 py-2.5'
+const actionsCell = `${cell} whitespace-nowrap`
 
 export function InternalQualityPage() {
   const { t, lang } = useLang()
@@ -30,6 +33,7 @@ export function InternalQualityPage() {
 
   const [items, setItems] = useState<InternalQualityIssue[]>([])
   const [models, setModels] = useState<VehicleModel[]>([])
+  const [orgUnits, setOrgUnits] = useState<FactoryOrgUnit[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [setupRequired, setSetupRequired] = useState(false)
@@ -46,12 +50,14 @@ export function InternalQualityPage() {
     setLoading(true)
     setError('')
     try {
-      const [rows, modelRows] = await Promise.all([
+      const [rows, modelRows, units] = await Promise.all([
         getInternalQualityIssues(),
-        getVehicleModels().catch(() => [] as VehicleModel[])
+        getVehicleModels().catch(() => [] as VehicleModel[]),
+        getFactoryOrgUnits().catch(() => [] as FactoryOrgUnit[])
       ])
       setItems(rows)
       setModels(modelRows)
+      setOrgUnits(units)
       setSetupRequired(false)
       setLinkedMissions(await listOpenInternalQualityMissions(rows.map(r => r.id)).catch(() => []))
     } catch (e) {
@@ -59,6 +65,7 @@ export function InternalQualityPage() {
       setSetupRequired(isMissingInternalQualityTable(e))
       setError(msg)
       setItems([])
+      setOrgUnits([])
       setLinkedMissions([])
     } finally {
       setLoading(false)
@@ -155,7 +162,7 @@ export function InternalQualityPage() {
     }
   }
 
-  const colCount = 7
+  const colCount = 9
 
   function modelNames(row: InternalQualityIssue) {
     if (row.vehicleModelIds.length === 0) return '—'
@@ -223,13 +230,15 @@ export function InternalQualityPage() {
         <table className="w-full text-center text-sm">
           <thead className="bg-slate-950/90">
             <tr>
+              <th className={`${cell} font-black text-slate-400`}>{t('internalQuality.cols.issueNumber')}</th>
               <th className={`${cell} font-black text-slate-400`}>{t('internalQuality.cols.problemType')}</th>
               <th className={`${cell} font-black text-slate-400`}>{t('internalQuality.cols.problem')}</th>
               <th className={`${cell} font-black text-slate-400`}>{t('internalQuality.cols.workshop')}</th>
+              <th className={`${cell} font-black text-slate-400`}>{t('internalQuality.cols.problemCase')}</th>
               <th className={`${cell} font-black text-slate-400`}>{t('internalQuality.cols.models')}</th>
               <th className={`${cell} font-black text-slate-400`}>{t('internalQuality.cols.firstReported')}</th>
               <th className={`${cell} font-black text-slate-400`}>{t('internalQuality.cols.lastUpdated')}</th>
-              <th className={`${cell} font-black text-slate-400`}>{t('common.actions')}</th>
+              <th className={`${actionsCell} font-black text-slate-400`}>{t('common.actions')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800">
@@ -248,15 +257,25 @@ export function InternalQualityPage() {
             ) : (
               items.map(row => (
                 <tr key={row.id} className="bg-slate-900/30 hover:bg-slate-800/40">
+                  <td className={`${cell} font-mono font-black text-sky-200`}>
+                    {row.issueNumber ?? '—'}
+                  </td>
                   <td className={`${cell} font-bold text-slate-100`}>{row.problemType}</td>
                   <td className={`${cell} max-w-xs whitespace-normal text-slate-200`}>{row.problem}</td>
                   <td className={`${cell} text-slate-200`}>{row.reportingWorkshop}</td>
+                  <td className={`${cell} text-slate-200`}>
+                    {t(`internalQuality.problemCase.${row.problemCase}`)}
+                  </td>
                   <td className={`${cell} max-w-xs whitespace-normal text-slate-200`}>{modelNames(row)}</td>
                   <td className={`${cell} text-slate-300`}>{formatDate(row.firstReportedAt)}</td>
                   <td className={`${cell} text-slate-300`}>{formatDate(row.lastStudyAt)}</td>
-                  <td className={cell}>
-                    <div className="flex flex-wrap items-center justify-center gap-1">
-                      <OpenLinkedMissionsButton linked={linkedById.get(row.id) ?? []} searchHint={row.problem} />
+                  <td className={actionsCell}>
+                    <div className="inline-flex flex-nowrap items-center justify-center gap-1">
+                      <OpenLinkedMissionsButton
+                        variant="icon"
+                        linked={linkedById.get(row.id) ?? []}
+                        searchHint={row.problem}
+                      />
                       <button
                         type="button"
                         title={t('internalQuality.studyCount', { n: row.studyCount })}
@@ -318,6 +337,7 @@ export function InternalQualityPage() {
         open={formOpen}
         editing={editing}
         models={models}
+        orgUnits={orgUnits}
         onClose={() => {
           setFormOpen(false)
           setEditing(null)

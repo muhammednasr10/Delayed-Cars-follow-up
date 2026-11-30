@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ListTodo, MessageSquareReply, UserRoundCog, Car } from 'lucide-react'
+import { ListTodo, UserRoundCog, Car } from 'lucide-react'
 import { useLang } from '../../i18n/LanguageContext'
 import { Modal } from '../Modal'
 import { formatPeopleList, missionCreatorLabel, missionShortageLabel } from '../../Utils/missionPeople'
@@ -41,8 +41,6 @@ export function MissionDetailModal({
   onClose,
   canDelegate,
   onDelegate,
-  canRespond,
-  onRespond,
   onOpenShortage,
   refreshKey = 0
 }: Props) {
@@ -100,16 +98,6 @@ export function MissionDetailModal({
       maxWidthClass="max-w-lg"
       footer={
         <div className="flex flex-wrap justify-end gap-2">
-          {canRespond && onRespond && (
-            <button
-              type="button"
-              onClick={onRespond}
-              className="inline-flex items-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-4 py-2 text-sm font-bold text-cyan-200 hover:bg-cyan-500/20"
-            >
-              <MessageSquareReply className="h-4 w-4" />
-              {t('missions.respond.open')}
-            </button>
-          )}
           {canDelegate && onDelegate && (
             <button
               type="button"

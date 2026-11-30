@@ -3,9 +3,27 @@ import { ClipboardList } from 'lucide-react'
 import { useLang } from '../../i18n/LanguageContext'
 import { Modal } from '../Modal'
 import { Field, inputCls } from '../FormField'
+import { OrgUnitAutocomplete } from '../OrgUnitAutocomplete'
 import { VehicleModelMultiSelect } from '../VehicleModelMultiSelect'
+import type { FactoryOrgUnit } from '../../Types/factoryOrg'
 import type { VehicleModel } from '../../Types/settings'
-import type { InternalQualityIssue, InternalQualityIssueInput } from '../../Types/internalQuality'
+import type {
+  InternalQualityIssue,
+  InternalQualityIssueInput,
+  InternalQualityProblemCase
+} from '../../Types/internalQuality'
+import { INTERNAL_QUALITY_PROBLEM_CASES } from '../../Types/internalQuality'
+import { orgPathFromLeaf, orgPathLabel } from '../../Utils/employeeOrgPicker'
+
+function resolveOrgUnitId(units: FactoryOrgUnit[], orgUnitId: string | null, workshopLabel: string): string | null {
+  if (orgUnitId && units.some(u => u.id === orgUnitId)) return orgUnitId
+  const needle = workshopLabel.trim().toLowerCase()
+  if (!needle) return null
+  const byPath = units.find(u => (orgPathLabel(orgPathFromLeaf(u.id, units), units) || '').toLowerCase() === needle)
+  if (byPath) return byPath.id
+  const byName = units.find(u => u.name.trim().toLowerCase() === needle)
+  return byName?.id ?? null
+}
 
 function todayIso(): string {
   const d = new Date()
@@ -19,6 +37,8 @@ function emptyForm(): InternalQualityIssueInput {
     problemType: '',
     problem: '',
     reportingWorkshop: '',
+    reportingOrgUnitId: null,
+    problemCase: 'individual',
     vehicleModelIds: [],
     firstReportedAt: todayIso()
   }
@@ -28,12 +48,21 @@ type Props = {
   open: boolean
   editing: InternalQualityIssue | null
   models: VehicleModel[]
+  orgUnits: FactoryOrgUnit[]
   onClose: () => void
   onSave: (input: InternalQualityIssueInput) => void
   saving?: boolean
 }
 
-export function InternalQualityFormModal({ open, editing, models, onClose, onSave, saving }: Props) {
+export function InternalQualityFormModal({
+  open,
+  editing,
+  models,
+  orgUnits,
+  onClose,
+  onSave,
+  saving
+}: Props) {
   const { t } = useLang()
   const [form, setForm] = useState<InternalQualityIssueInput>(emptyForm())
   const [linkedToModels, setLinkedToModels] = useState(false)
@@ -42,10 +71,13 @@ export function InternalQualityFormModal({ open, editing, models, onClose, onSav
   useEffect(() => {
     if (!open) return
     if (editing) {
+      const orgId = resolveOrgUnitId(orgUnits, editing.reportingOrgUnitId, editing.reportingWorkshop)
       setForm({
         problemType: editing.problemType,
         problem: editing.problem,
         reportingWorkshop: editing.reportingWorkshop,
+        reportingOrgUnitId: orgId,
+        problemCase: editing.problemCase,
         vehicleModelIds: editing.vehicleModelIds,
         firstReportedAt: editing.firstReportedAt.slice(0, 10)
       })
@@ -55,7 +87,7 @@ export function InternalQualityFormModal({ open, editing, models, onClose, onSav
       setLinkedToModels(false)
     }
     setError('')
-  }, [open, editing])
+  }, [open, editing, orgUnits])
 
   function submit() {
     if (!form.problemType.trim()) {
@@ -66,8 +98,12 @@ export function InternalQualityFormModal({ open, editing, models, onClose, onSav
       setError(t('internalQuality.errProblem'))
       return
     }
-    if (!form.reportingWorkshop.trim()) {
+    if (!form.reportingOrgUnitId && !form.reportingWorkshop.trim()) {
       setError(t('internalQuality.errWorkshop'))
+      return
+    }
+    if (!form.problemCase) {
+      setError(t('internalQuality.errProblemCase'))
       return
     }
     if (!form.firstReportedAt) {
@@ -82,6 +118,8 @@ export function InternalQualityFormModal({ open, editing, models, onClose, onSav
       problemType: form.problemType.trim(),
       problem: form.problem.trim(),
       reportingWorkshop: form.reportingWorkshop.trim(),
+      reportingOrgUnitId: form.reportingOrgUnitId || null,
+      problemCase: form.problemCase,
       vehicleModelIds: linkedToModels ? form.vehicleModelIds : [],
       firstReportedAt: form.firstReportedAt
     })
@@ -118,6 +156,18 @@ export function InternalQualityFormModal({ open, editing, models, onClose, onSav
         {error && (
           <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{error}</div>
         )}
+        <Field label={t('internalQuality.cols.issueNumber')}>
+          <input
+            className={`${inputCls()} font-mono text-slate-300`}
+            value={
+              editing?.issueNumber != null
+                ? String(editing.issueNumber)
+                : t('internalQuality.issueNumberAuto')
+            }
+            readOnly
+            disabled
+          />
+        </Field>
         <Field label={t('internalQuality.cols.problemType')} required>
           <input
             className={inputCls()}
@@ -135,12 +185,33 @@ export function InternalQualityFormModal({ open, editing, models, onClose, onSav
           />
         </Field>
         <Field label={t('internalQuality.cols.workshop')} required>
-          <input
-            className={inputCls()}
-            value={form.reportingWorkshop}
-            onChange={e => setForm(f => ({ ...f, reportingWorkshop: e.target.value }))}
-            placeholder={t('internalQuality.workshopPh')}
+          <OrgUnitAutocomplete
+            units={orgUnits}
+            value={form.reportingOrgUnitId ?? ''}
+            onChange={(unitId, label) =>
+              setForm(f => ({
+                ...f,
+                reportingOrgUnitId: unitId || null,
+                reportingWorkshop: label || f.reportingWorkshop
+              }))
+            }
+            placeholder={t('internalQuality.workshopSearchPh')}
           />
+        </Field>
+        <Field label={t('internalQuality.cols.problemCase')} required>
+          <select
+            className={inputCls()}
+            value={form.problemCase}
+            onChange={e =>
+              setForm(f => ({ ...f, problemCase: e.target.value as InternalQualityProblemCase }))
+            }
+          >
+            {INTERNAL_QUALITY_PROBLEM_CASES.map(code => (
+              <option key={code} value={code}>
+                {t(`internalQuality.problemCase.${code}`)}
+              </option>
+            ))}
+          </select>
         </Field>
         <Field label={t('internalQuality.cols.firstReported')} required>
           <input

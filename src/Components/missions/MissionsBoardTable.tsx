@@ -19,6 +19,7 @@ import {
   MissionTitleCell
 } from './MissionTableBits'
 import { MissionRowActions } from './MissionRowActions'
+import { missionSourceKind } from '../../Utils/missionSourceLink'
 
 const cell = 'table-cell text-center align-middle px-3 py-2.5'
 const nowrap = `${cell} whitespace-nowrap`
@@ -31,12 +32,14 @@ type Props = {
   canAssignMissions: boolean
   onOpenDetail: (row: TeamMission) => void
   onChangeStatus: (row: TeamMission, status: MissionStatus) => void
-  canRespond: (row: TeamMission) => boolean
   canReassign: (row: TeamMission) => boolean
-  onRespond: (row: TeamMission) => void
   onReassign: (row: TeamMission) => void
   onEdit: (row: TeamMission) => void
   onDelete: (row: TeamMission) => void
+  onStudyInternalQuality?: (row: TeamMission) => void
+  onRecurrenceInternalQuality?: (row: TeamMission) => void
+  onOpenInternalQuality?: (row: TeamMission) => void
+  internalQualityStudyCounts?: Record<string, number>
   emptyKey?: string
 }
 
@@ -48,12 +51,14 @@ export function MissionsBoardTable({
   canAssignMissions,
   onOpenDetail,
   onChangeStatus,
-  canRespond,
   canReassign,
-  onRespond,
   onReassign,
   onEdit,
   onDelete,
+  onStudyInternalQuality,
+  onRecurrenceInternalQuality,
+  onOpenInternalQuality,
+  internalQualityStudyCounts,
   emptyKey = 'missions.empty'
 }: Props) {
   const { t, lang } = useLang()
@@ -129,16 +134,31 @@ export function MissionsBoardTable({
                         )}
                       </td>
                       {canAssignMissions && (
-                        <td data-export-skip className={cell} onClick={e => e.stopPropagation()}>
+                        <td data-export-skip className={nowrap} onClick={e => e.stopPropagation()}>
                           <MissionRowActions
-                            showRespond={canRespond(row)}
                             showDelegate={canReassign(row)}
                             showEdit
                             showDelete
-                            onRespond={() => onRespond(row)}
+                            showInternalQuality={missionSourceKind(row) === 'internal_quality'}
+                            studyCount={
+                              row.sourceInternalQualityId
+                                ? (internalQualityStudyCounts?.[row.sourceInternalQualityId] ?? 0)
+                                : 0
+                            }
                             onDelegate={() => onReassign(row)}
                             onEdit={() => onEdit(row)}
                             onDelete={() => onDelete(row)}
+                            onStudy={
+                              onStudyInternalQuality ? () => onStudyInternalQuality(row) : undefined
+                            }
+                            onRecurrence={
+                              onRecurrenceInternalQuality
+                                ? () => onRecurrenceInternalQuality(row)
+                                : undefined
+                            }
+                            onOpenInternalQuality={
+                              onOpenInternalQuality ? () => onOpenInternalQuality(row) : undefined
+                            }
                           />
                         </td>
                       )}

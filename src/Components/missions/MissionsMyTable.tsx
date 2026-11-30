@@ -12,8 +12,10 @@ import { missionCreatorLabel } from '../../Utils/missionPeople'
 import type { MissionStatus, TeamMission } from '../../Types/mission'
 import { MissionDueCell, MissionPriorityBadge, MissionStatusSelect, MissionTitleCell } from './MissionTableBits'
 import { MissionRowActions } from './MissionRowActions'
+import { missionSourceKind } from '../../Utils/missionSourceLink'
 
 const cell = 'table-cell align-middle px-3 py-2.5'
+const nowrap = `${cell} whitespace-nowrap`
 
 type Props = {
   query: MissionFilterQuery
@@ -22,10 +24,12 @@ type Props = {
   saving: boolean
   onOpenDetail: (row: TeamMission) => void
   onChangeStatus: (row: TeamMission, status: MissionStatus) => void
-  canRespond: (row: TeamMission) => boolean
   canDelegate: (row: TeamMission) => boolean
-  onRespond: (row: TeamMission) => void
   onDelegate: (row: TeamMission) => void
+  onStudyInternalQuality?: (row: TeamMission) => void
+  onRecurrenceInternalQuality?: (row: TeamMission) => void
+  onOpenInternalQuality?: (row: TeamMission) => void
+  internalQualityStudyCounts?: Record<string, number>
 }
 
 export function MissionsMyTable({
@@ -35,10 +39,12 @@ export function MissionsMyTable({
   saving,
   onOpenDetail,
   onChangeStatus,
-  canRespond,
   canDelegate,
-  onRespond,
-  onDelegate
+  onDelegate,
+  onStudyInternalQuality,
+  onRecurrenceInternalQuality,
+  onOpenInternalQuality,
+  internalQualityStudyCounts
 }: Props) {
   const { t, lang } = useLang()
   const colCount = 9
@@ -120,12 +126,27 @@ export function MissionsMyTable({
                       onChange={status => void onChangeStatus(row, status)}
                     />
                   </td>
-                  <td className={cell} onClick={e => e.stopPropagation()}>
+                  <td className={nowrap} onClick={e => e.stopPropagation()}>
                     <MissionRowActions
-                      showRespond={canRespond(row)}
                       showDelegate={canDelegate(row)}
-                      onRespond={() => onRespond(row)}
+                      showInternalQuality={missionSourceKind(row) === 'internal_quality'}
+                      studyCount={
+                        row.sourceInternalQualityId
+                          ? (internalQualityStudyCounts?.[row.sourceInternalQualityId] ?? 0)
+                          : 0
+                      }
                       onDelegate={() => onDelegate(row)}
+                      onStudy={
+                        onStudyInternalQuality ? () => onStudyInternalQuality(row) : undefined
+                      }
+                      onRecurrence={
+                        onRecurrenceInternalQuality
+                          ? () => onRecurrenceInternalQuality(row)
+                          : undefined
+                      }
+                      onOpenInternalQuality={
+                        onOpenInternalQuality ? () => onOpenInternalQuality(row) : undefined
+                      }
                     />
                   </td>
                 </tr>

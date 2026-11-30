@@ -170,9 +170,7 @@ export function MissionsArchiveTab({ onChanged, openedSearch, openedSearchKey = 
         canAssignMissions={canAssignMissions}
         onOpenDetail={setDetailTarget}
         onChangeStatus={changeStatus}
-        canRespond={() => false}
         canReassign={() => false}
-        onRespond={() => undefined}
         onReassign={() => undefined}
         onEdit={row => {
           setEditing(row)

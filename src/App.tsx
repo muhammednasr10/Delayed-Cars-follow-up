@@ -163,7 +163,7 @@ function Shell() {
     <VehiclesProvider>
       <AppSidebar />
       <main className="app-canvas flex h-dvh min-h-0 flex-col overflow-hidden px-2 pt-2 text-slate-100 sm:px-6 sm:pt-3 lg:px-8">
-        <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col">
+        <div className="mx-auto flex min-h-0 w-full max-w-[96rem] flex-1 flex-col">
           <div className="relative z-40 shrink-0 space-y-1.5 pb-2">
           <header className="relative z-50 flex flex-col gap-2 rounded-2xl border border-slate-700/70 bg-slate-950/95 p-2 shadow-2xl shadow-black/20 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-3">
             <div className="flex min-w-0 items-center gap-2 sm:flex-1 sm:gap-3">

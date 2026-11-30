@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { RefreshCcw, Plus } from 'lucide-react'
 import { useLang } from '../../i18n/LanguageContext'
 import { useEmployees } from '../../hooks/useEmployees'
@@ -8,6 +8,7 @@ import { useOpenedMissionSearch } from '../../hooks/useOpenedMissionSearch'
 import { useMissionRespond } from '../../hooks/useMissionRespond'
 import { useTeamMissions } from '../../hooks/useTeamMissions'
 import { ConfirmDialog } from '../ConfirmDialog'
+import { InternalQualityStudyModal } from '../internalQuality/InternalQualityStudyModal'
 import { MissionFormModal } from './MissionFormModal'
 import { MissionsFilterBar } from './MissionsFilterBar'
 import { MissionListAlerts, MissionStatPills } from './MissionStatPills'
@@ -20,9 +21,19 @@ import {
   updateTeamMission,
   updateTeamMissionStatus
 } from '../../services/missionService'
+import {
+  getInternalQualityIssueById,
+  updateInternalQualityStudy
+} from '../../services/internalQualityService'
 import { missionVisibleToManager } from '../../Utils/missionPeople'
 import { filterMissions } from '../../Utils/missionFilters'
 import { filterActiveMissions, isOpenMissionStatus, missionListStats } from '../../Utils/missionDisplay'
+import {
+  internalQualityStubFromMission,
+  internalQualityStudyHasContent,
+  nextStudyCounter
+} from '../../Utils/internalQualityStudy'
+import type { InternalQualityIssue, InternalQualityStudyPatch } from '../../Types/internalQuality'
 import type { MissionPerson, MissionStatus, TeamMission, TeamMissionInput } from '../../Types/mission'
 
 type Props = {
@@ -60,6 +71,10 @@ export function MissionsBoardTab({ onChanged, openedSearch, openedSearchKey = 0 
   const [editing, setEditing] = useState<TeamMission | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<TeamMission | null>(null)
   const [delegateTarget, setDelegateTarget] = useState<TeamMission | null>(null)
+  const [studyIssue, setStudyIssue] = useState<InternalQualityIssue | null>(null)
+  const [studyRecurrence, setStudyRecurrence] = useState(false)
+  const [studyById, setStudyById] = useState<Record<string, InternalQualityIssue>>({})
+  const [studyBusy, setStudyBusy] = useState(false)
 
   const visibleItems = useMemo(() => {
     const active = filterActiveMissions(items)
@@ -67,6 +82,118 @@ export function MissionsBoardTab({ onChanged, openedSearch, openedSearchKey = 0 
     if (!employeeId) return []
     return active.filter(i => missionVisibleToManager(i.assigneeIds, subordinateIds))
   }, [items, canViewAllMissions, employeeId, subordinateIds])
+
+  const iqIds = useMemo(
+    () =>
+      [
+        ...new Set(
+          visibleItems
+            .map(item => item.sourceInternalQualityId)
+            .filter((id): id is string => Boolean(id))
+        )
+      ],
+    [visibleItems]
+  )
+
+  useEffect(() => {
+    let cancelled = false
+    if (iqIds.length === 0) {
+      setStudyById({})
+      return
+    }
+    void Promise.all(iqIds.map(id => getInternalQualityIssueById(id).catch(() => null))).then(rows => {
+      if (cancelled) return
+      const next: Record<string, InternalQualityIssue> = {}
+      for (const row of rows) {
+        if (row) next[row.id] = row
+      }
+      setStudyById(next)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [iqIds])
+
+  const studyCounts = useMemo(() => {
+    const next: Record<string, number> = {}
+    for (const [id, issue] of Object.entries(studyById)) next[id] = issue.studyCount
+    return next
+  }, [studyById])
+
+  const openIqStudy = useCallback(
+    (row: TeamMission, recurrence: boolean) => {
+      const id = (row.sourceInternalQualityId ?? '').trim()
+      if (!id) {
+        setError(t('internalQuality.empty'))
+        return
+      }
+      setError('')
+      setRespondTarget(null)
+      setDelegateTarget(null)
+      setDetailTarget(null)
+      setStudyRecurrence(recurrence)
+      const cached = studyById[id]
+      const stub = cached ?? internalQualityStubFromMission(row)
+      if (!stub) {
+        setError(t('internalQuality.empty'))
+        return
+      }
+      // Open immediately so the click always shows the study dialog.
+      setStudyIssue(stub)
+      if (cached) return
+      void getInternalQualityIssueById(id)
+        .then(issue => {
+          if (!issue) return
+          setStudyById(prev => ({ ...prev, [issue.id]: issue }))
+          setStudyIssue(prev => (prev?.id === issue.id ? issue : prev))
+        })
+        .catch(() => {
+          /* keep stub — dialog already open */
+        })
+    },
+    [setDetailTarget, setError, setRespondTarget, studyById, t]
+  )
+
+  async function saveIqStudy(
+    id: string,
+    patch: Omit<InternalQualityStudyPatch, 'studyCount' | 'lastStudyAt'>
+  ) {
+    const hasContent = internalQualityStudyHasContent(
+      patch.study8d,
+      patch.studyNotes,
+      studyIssue?.problem ?? ''
+    )
+    const next = nextStudyCounter({
+      currentCount: studyIssue?.studyCount ?? 0,
+      currentLastStudyAt: studyIssue?.lastStudyAt ?? null,
+      hasContent,
+      recurrence: studyRecurrence,
+      nowIso: new Date().toISOString()
+    })
+    setStudyBusy(true)
+    try {
+      await updateInternalQualityStudy(id, {
+        ...patch,
+        studyCount: next.studyCount,
+        lastStudyAt: next.lastStudyAt
+      })
+      setStudyById(prev => {
+        const current = prev[id]
+        if (!current) return prev
+        return {
+          ...prev,
+          [id]: { ...current, studyCount: next.studyCount, lastStudyAt: next.lastStudyAt }
+        }
+      })
+      setStudyIssue(null)
+      setStudyRecurrence(false)
+      notify(t(studyRecurrence ? 'internalQuality.recurrenceSaved' : 'internalQuality.studySaved'))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t('common.error'))
+    } finally {
+      setStudyBusy(false)
+    }
+  }
 
   const filtered = useMemo(() => filterMissions(visibleItems, query), [visibleItems, query])
 
@@ -228,32 +355,31 @@ export function MissionsBoardTab({ onChanged, openedSearch, openedSearchKey = 0 
         query={query}
         filtered={filtered}
         loading={loading}
-        saving={saving}
+        saving={saving || studyBusy}
         canAssignMissions={canAssignMissions}
         onOpenDetail={setDetailTarget}
         onChangeStatus={changeStatus}
-        canRespond={canRespondMission}
         canReassign={canReassignMission}
-        onRespond={setRespondTarget}
         onReassign={setDelegateTarget}
         onEdit={openEdit}
         onDelete={setDeleteTarget}
+        onStudyInternalQuality={row => void openIqStudy(row, false)}
+        onRecurrenceInternalQuality={row => void openIqStudy(row, true)}
+        onOpenInternalQuality={openShortage}
+        internalQualityStudyCounts={studyCounts}
       />
 
       <MissionListModals
-        mission={detailTarget}
+        mission={studyIssue ? null : detailTarget}
         onCloseDetail={() => setDetailTarget(null)}
         canDelegate={detailTarget ? canReassignMission(detailTarget) : false}
         onDelegate={
           detailTarget && canReassignMission(detailTarget) ? () => setDelegateTarget(detailTarget) : undefined
         }
-        canRespond={detailTarget ? canRespondMission(detailTarget) : false}
-        onRespond={
-          detailTarget && canRespondMission(detailTarget) ? () => setRespondTarget(detailTarget) : undefined
-        }
+        canRespond={false}
         onOpenShortage={openShortage}
         refreshKey={detailRefresh}
-        respondTarget={respondTarget}
+        respondTarget={null}
         saving={saving}
         onCloseRespond={() => setRespondTarget(null)}
         onSubmitRespond={respondMission}
@@ -280,6 +406,19 @@ export function MissionsBoardTab({ onChanged, openedSearch, openedSearchKey = 0 
         onConfirm={() => void confirmDelete()}
         onCancel={() => setDeleteTarget(null)}
         busy={saving}
+      />
+
+      <InternalQualityStudyModal
+        open={!!studyIssue}
+        issue={studyIssue}
+        recurrence={studyRecurrence}
+        onClose={() => {
+          setStudyIssue(null)
+          setStudyRecurrence(false)
+        }}
+        onSave={(id, patch) => void saveIqStudy(id, patch)}
+        saving={studyBusy}
+        zIndexClass="z-[300]"
       />
     </div>
   )

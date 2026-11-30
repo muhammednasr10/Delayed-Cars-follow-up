@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 
@@ -30,6 +30,17 @@ export function Modal({
   zIndexClass = 'z-[100]'
 }: ModalProps) {
   const backdropMouseDown = useRef(false)
+  const openedAt = useRef(0)
+  const wasOpen = useRef(false)
+
+  // Stamp open time during render so the opening click cannot close the dialog.
+  if (open && !wasOpen.current) openedAt.current = Date.now()
+  wasOpen.current = open
+
+  useEffect(() => {
+    if (!open) return
+    openedAt.current = Date.now()
+  }, [open])
 
   if (!open) return null
 
@@ -38,6 +49,11 @@ export function Modal({
   }
 
   function handleBackdropClick(event: React.MouseEvent<HTMLDivElement>) {
+    // Ignore the opening click / any stray click in the first tick after mount.
+    if (Date.now() - openedAt.current < 250) {
+      backdropMouseDown.current = false
+      return
+    }
     if (event.target === event.currentTarget && backdropMouseDown.current) {
       onClose()
     }

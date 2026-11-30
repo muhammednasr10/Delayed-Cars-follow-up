@@ -24,6 +24,7 @@ type Props = {
   onClose: () => void
   onSave: (id: string, patch: Omit<InternalQualityStudyPatch, 'studyCount' | 'lastStudyAt'>) => void
   saving?: boolean
+  zIndexClass?: string
 }
 
 export function InternalQualityStudyModal({
@@ -33,7 +34,8 @@ export function InternalQualityStudyModal({
   recurrence = false,
   onClose,
   onSave,
-  saving
+  saving,
+  zIndexClass
 }: Props) {
   const { t } = useLang()
   const [status, setStatus] = useState<QualityNoteStatus>('under_study')
@@ -52,8 +54,6 @@ export function InternalQualityStudyModal({
   const filled = qualityNote8dFilledCount(study8d)
   const fishbone = useMemo(() => parseQualityNoteFishbone(study8d.d4RootCause), [study8d.d4RootCause])
   const problemHead = study8d.d2Problem.trim() || issue?.problem || ''
-
-  if (!issue) return null
   const current = issue
 
   function setStep(key: keyof QualityNote8D, value: string) {
@@ -61,6 +61,7 @@ export function InternalQualityStudyModal({
   }
 
   function submit() {
+    if (!current) return
     onSave(current.id, {
       status,
       studyNotes: summary.trim(),
@@ -70,12 +71,13 @@ export function InternalQualityStudyModal({
 
   return (
     <Modal
-      open={open}
+      open={open && !!current}
       title={recurrence ? t('internalQuality.recurrenceTitle') : t('internalQuality.studyTitle')}
-      subtitle={current.problemType}
+      subtitle={current?.problemType}
       icon={<Microscope className="h-5 w-5" />}
       onClose={onClose}
       maxWidthClass="max-w-5xl"
+      zIndexClass={zIndexClass ?? 'z-[220]'}
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-bold text-slate-400">
@@ -91,7 +93,7 @@ export function InternalQualityStudyModal({
             </button>
             <button
               type="button"
-              disabled={saving}
+              disabled={saving || !current}
               onClick={submit}
               className="rounded-xl bg-teal-500 px-4 py-2 text-sm font-black text-slate-950 hover:bg-teal-400 disabled:opacity-60"
             >
@@ -101,16 +103,16 @@ export function InternalQualityStudyModal({
         </div>
       }
     >
-      <div className="space-y-4 p-5">
+      <div className="space-y-4">
         {recurrence && (
           <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm font-bold text-amber-100">
             {t('internalQuality.recurrenceHint')}
           </div>
         )}
         <div className="rounded-xl border border-slate-700 bg-slate-900/60 p-3 text-sm text-slate-300">
-          <p className="font-bold text-white">{current.problem}</p>
+          <p className="font-bold text-white">{current?.problem}</p>
           <p className="mt-2 text-xs text-slate-500">
-            {[current.reportingWorkshop, modelLabel].filter(Boolean).join(' · ')}
+            {[current?.reportingWorkshop, modelLabel].filter(Boolean).join(' · ')}
           </p>
         </div>
 
