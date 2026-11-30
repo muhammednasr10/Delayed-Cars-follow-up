@@ -137,7 +137,7 @@ export function MissingPartsTable({
       summary={exportSummary}
       showExport={canExport}
     >
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto overflow-y-clip">
         <table className="w-full text-center">
           <thead className="bg-slate-950/90">
             <tr>

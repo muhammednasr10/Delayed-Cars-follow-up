@@ -247,7 +247,7 @@ export function MissingPartsPage() {
 
   return (
     <section className="space-y-5">
-      <div className="card-industrial overflow-hidden">
+      <div className="card-industrial">
         <MissingPartsToolbar
           listTab={listTab}
           visibleTabs={visibleTabs}

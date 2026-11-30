@@ -260,7 +260,7 @@ function Shell() {
           <DepartmentTopBar />
           </div>
 
-          <div className="relative z-0 min-h-0 flex-1 space-y-3 overflow-y-auto overflow-x-hidden pb-[max(0.75rem,env(safe-area-inset-bottom))] [-ms-overflow-style:none] [scrollbar-width:none] sm:space-y-5 [&::-webkit-scrollbar]:hidden">
+          <div className="relative z-0 min-h-0 flex-1 space-y-3 overflow-y-auto overflow-x-hidden overscroll-y-contain pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:space-y-5">
           {permsLoadError && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
               <p className="font-bold">{t('permissions.loadFailed')}</p>
