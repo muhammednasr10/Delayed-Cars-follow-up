@@ -28,6 +28,12 @@ type EquipmentRow = {
   status: LineEquipment['status']
   operating_range?: string | null
   efficiency_percent?: number | string | null
+  station?: string | null
+  work_area?: string | null
+  torque_nm?: number | string | null
+  last_attempt_torque_nm?: number | string | null
+  torque_difference?: string | null
+  tool_variant?: string | null
   last_calibration_at: string | null
   last_calibration_result?: LineEquipment['lastCalibrationResult']
   next_calibration_due: string | null
@@ -71,6 +77,16 @@ function mapEquipment(row: EquipmentRow): LineEquipment {
       row.efficiency_percent == null || row.efficiency_percent === ''
         ? null
         : Number(row.efficiency_percent),
+    station: row.station ?? null,
+    workArea: row.work_area ?? null,
+    torqueNm:
+      row.torque_nm == null || row.torque_nm === '' ? null : Number(row.torque_nm),
+    lastAttemptTorqueNm:
+      row.last_attempt_torque_nm == null || row.last_attempt_torque_nm === ''
+        ? null
+        : Number(row.last_attempt_torque_nm),
+    torqueDifference: row.torque_difference ?? null,
+    toolVariant: row.tool_variant ?? null,
     lastCalibrationAt: row.last_calibration_at,
     lastCalibrationResult: row.last_calibration_result ?? null,
     nextCalibrationDue: row.next_calibration_due,

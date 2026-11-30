@@ -4,7 +4,6 @@ import { useLang } from '../../i18n/LanguageContext'
 import { useNavigation } from '../../Context/NavigationContext'
 import { useAuth } from '../../Context/AuthContext'
 import { useCanViewPage } from '../../hooks/useCanViewPage'
-import { usePermissions } from '../../Context/PermissionsContext'
 import { pagePermForProduction } from '../../config/pageAccess'
 import { productivityNavVisible } from '../../config/pageTabAccess'
 import { isProductivityRecorder } from '../../Utils/assemblyAreas'
@@ -33,9 +32,7 @@ export function ExternalRepairPage() {
   const { t } = useLang()
   const nav = useNavigation()
   const { profile } = useAuth()
-  const { canViewPage, loading: pagesLoading } = useCanViewPage()
-  const { canViewTab, loading: permsLoading } = usePermissions()
-  const navLoading = pagesLoading || permsLoading
+  const { canViewPage, canViewTab, loading: navLoading } = useCanViewPage()
   const recorder = isProductivityRecorder(profile?.system_role_code, profile?.system_role_name_ar)
   const [orgUnits, setOrgUnits] = useState<FactoryOrgUnit[]>([])
   const [loading, setLoading] = useState(true)

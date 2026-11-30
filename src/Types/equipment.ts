@@ -28,6 +28,12 @@ export type LineEquipment = {
   status: EquipmentStatus
   operatingRange: string
   efficiencyPercent: number | null
+  station: string | null
+  workArea: string | null
+  torqueNm: number | null
+  lastAttemptTorqueNm: number | null
+  torqueDifference: string | null
+  toolVariant: string | null
   lastCalibrationAt: string | null
   lastCalibrationResult: CalibrationResult | null
   nextCalibrationDue: string | null
@@ -49,6 +55,12 @@ export type LineEquipmentInput = {
   status?: EquipmentStatus
   operatingRange?: string
   efficiencyPercent?: number | null
+  station?: string | null
+  workArea?: string | null
+  torqueNm?: number | null
+  lastAttemptTorqueNm?: number | null
+  torqueDifference?: string | null
+  toolVariant?: string | null
   lastCalibrationAt?: string | null
   lastCalibrationResult?: CalibrationResult | null
   nextCalibrationDue?: string | null
