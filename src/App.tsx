@@ -73,6 +73,7 @@ const FeedbackPage = lazy(() => import('./Pages/production/FeedbackPage').then(m
 const ExternalRepairPage = lazy(() =>
   import('./Pages/production/ExternalRepairPage').then(m => ({ default: m.ExternalRepairPage }))
 )
+const DmAreaPage = lazy(() => import('./Pages/production/DmAreaPage').then(m => ({ default: m.DmAreaPage })))
 const PlanningPage = lazy(() => import('./Pages/planning/PlanningPage').then(m => ({ default: m.PlanningPage })))
 const QualityPage = lazy(() => import('./Pages/quality/QualityPage').then(m => ({ default: m.QualityPage })))
 const HrPage = lazy(() => import('./Pages/hr/HrPage').then(m => ({ default: m.HrPage })))
@@ -350,11 +351,17 @@ function Shell() {
                   <ExternalRepairPage />
                 </LazyPage>
               )}
+              {nav.productionArea === 'dm' && nav.productionPage !== 'overview' && nav.productionPage !== 'settings' && (
+                <LazyPage>
+                  <DmAreaPage />
+                </LazyPage>
+              )}
               {nav.productionPage !== 'overview' &&
                 nav.productionArea !== 'assembly' &&
                 nav.productionArea !== 'body' &&
                 nav.productionArea !== 'paint' &&
                 nav.productionArea !== 'externalRepair' &&
+                nav.productionArea !== 'dm' &&
                 nav.productionPage !== 'settings' && <ProductionAreaPlaceholderPage area={nav.productionArea} />}
               {nav.productionPage !== 'overview' && nav.productionArea === 'assembly' && (
                 <>

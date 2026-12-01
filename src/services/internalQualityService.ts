@@ -86,7 +86,7 @@ export async function getInternalQualityIssueById(id: string): Promise<InternalQ
   let lastMessage = ''
   for (const select of selects) {
     const { data, error } = await db.from('internal_quality_issues').select(select).eq('id', id).maybeSingle()
-    if (!error) return data ? mapRow(data as Row) : null
+    if (!error) return data ? mapRow(data as unknown as Row) : null
     lastMessage = error.message
     const missingOptional =
       isMissingCol(lastMessage, 'issue_number') ||

@@ -55,12 +55,13 @@ function CauseCard({
           causes.map((cause, index) => (
             <span
               key={`${cause}-${index}`}
+              title={cause}
               className="inline-flex max-w-full items-center gap-1 rounded-lg border border-white/10 bg-slate-950/50 px-2 py-1 text-[11px] font-bold text-white"
             >
-              <span className="truncate">{cause}</span>
+              <span className="max-w-[9rem] truncate sm:max-w-[11rem]">{cause}</span>
               <button
                 type="button"
-                className="text-slate-400 hover:text-rose-300"
+                className="shrink-0 text-slate-400 hover:text-rose-300"
                 onClick={() => onRemove(index)}
                 aria-label={t('common.delete')}
               >
@@ -75,6 +76,7 @@ function CauseCard({
           className={`${inputCls()} py-1.5 text-xs`}
           value={draft}
           onChange={e => setDraft(e.target.value)}
+          onBlur={submit}
           onKeyDown={e => {
             if (e.key === 'Enter') {
               e.preventDefault()
@@ -86,6 +88,7 @@ function CauseCard({
         <button
           type="button"
           className="rounded-lg bg-slate-950/60 p-1.5 text-white hover:bg-slate-900"
+          onMouseDown={e => e.preventDefault()}
           onClick={submit}
           aria-label={t('qualityNotes.fishbone.addCause')}
         >

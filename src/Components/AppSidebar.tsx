@@ -97,7 +97,7 @@ export function AppSidebar() {
     onNavigate: () => sidebarNav({ department: 'production', productionPage: 'overview' })
   }
 
-  const { externalRepairPages, externalRepairModulePages, isPageActive } = useDepartmentNavPages()
+  const { externalRepairPages, externalRepairModulePages, dmPages, isPageActive } = useDepartmentNavPages()
 
   const productionAreaPages: SidebarPage[] = PRODUCTION_AREA_ORDER.map(key => ({
     key,
@@ -107,7 +107,12 @@ export function AppSidebar() {
       sidebarNav({
         department: 'production',
         productionArea: key,
-        ...(key === 'assembly' || key === 'body' || key === 'paint' || key === 'externalRepair' || nav.productionPage === 'overview'
+        ...(key === 'assembly' ||
+        key === 'body' ||
+        key === 'paint' ||
+        key === 'externalRepair' ||
+        key === 'dm' ||
+        nav.productionPage === 'overview'
           ? {
               productionPage: 'home',
               ...(key === 'externalRepair'
@@ -493,6 +498,16 @@ export function AppSidebar() {
     )
   }
 
+  function isDmActive(key: string) {
+    return (
+      !nav.showProfile &&
+      !nav.showGlobalHome &&
+      nav.department === 'production' &&
+      nav.productionArea === 'dm' &&
+      nav.productionPage === key
+    )
+  }
+
   function isProductionActive(key: string) {
     return (
       !nav.showProfile &&
@@ -707,6 +722,27 @@ export function AppSidebar() {
                           nav.productionPage === key
                       )}
                     </>
+                  )}
+                {deptOpen &&
+                  isProduction &&
+                  nav.productionArea === 'dm' &&
+                  nav.productionPage !== 'overview' &&
+                  renderPages(
+                    'production',
+                    dmPages.map(page => ({
+                      key: page.key,
+                      label: page.label,
+                      visible: page.visible,
+                      icon: page.icon,
+                      onNavigate: page.onNavigate,
+                      children: page.children?.map(child => ({
+                        key: child.key,
+                        label: child.label,
+                        onClick: child.onClick,
+                        visible: child.visible
+                      }))
+                    })),
+                    isDmActive
                   )}
                 {deptOpen && isPlanning && renderPages('planning', planningPages, isPlanningActive)}
                 {deptOpen && isEngineering && renderPages('engineering', engineeringPages, isEngineeringActive)}

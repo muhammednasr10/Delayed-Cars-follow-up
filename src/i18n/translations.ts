@@ -1233,8 +1233,10 @@ export const translations = {
         body: 'البودي',
         paint: 'الدهان',
         assembly: 'التجميع',
-        externalRepair: 'الإصلاح الخارجي'
+        externalRepair: 'الإصلاح الخارجي',
+        dm: 'DM'
       },
+      dmMissing: 'أضف وحدة باسم DM من الإعدادات ← الإدارات عشان يظهر العاملون تحتها.',
       engineeringTabs: 'وحدات الهندسية',
       warehousesTabs: 'وحدات المخازن',
       qualityTabs: 'وحدات الجودة',
@@ -2328,7 +2330,10 @@ export const translations = {
         total: 'Total',
         completedSummaryTitle: 'ملخص السيارات المستكملة بتاريخ',
         newSummaryTitle: 'ملخص السيارات النواقص الجديدة بتاريخ',
-        currentSummaryTitle: 'ملخص السيارات الحالية بتاريخ'
+        currentSummaryTitle: 'ملخص السيارات الحالية بتاريخ',
+        delayDays: 'عدد أيام التأخير',
+        expectedEnd: 'تاريخ الإنتهاء المتوقع',
+        daysUntilArchive: 'أيام حتى الأرشيف'
       },
       reportCustomHint: 'حدد من تاريخ وإلى تاريخ لعرض النواقص في الفترة.',
       reportCustomEmpty: 'حدد تاريخ البداية أو النهاية لعرض التقرير.',
@@ -5392,8 +5397,10 @@ export const translations = {
         body: 'Body',
         paint: 'Paint',
         assembly: 'Assembly',
-        externalRepair: 'External repair'
+        externalRepair: 'External repair',
+        dm: 'DM'
       },
+      dmMissing: 'Add an org unit named DM from Settings → Administrations so its workers show here.',
       engineeringTabs: 'Engineering modules',
       warehousesTabs: 'Warehouse modules',
       qualityTabs: 'Quality modules',
@@ -6481,7 +6488,10 @@ export const translations = {
         total: 'Total',
         completedSummaryTitle: 'Completed cars summary as of',
         newSummaryTitle: 'New shortage cars summary as of',
-        currentSummaryTitle: 'Current cars summary as of'
+        currentSummaryTitle: 'Current cars summary as of',
+        delayDays: 'Delay days',
+        expectedEnd: 'Expected finish date',
+        daysUntilArchive: 'Days before archive'
       },
       reportCustomHint: 'Pick a from and to date to show shortages in that period.',
       reportCustomEmpty: 'Pick a start or end date to show the report.',

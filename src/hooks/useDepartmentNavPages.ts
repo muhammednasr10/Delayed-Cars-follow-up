@@ -126,7 +126,8 @@ export function useDepartmentNavPages() {
       body: Factory,
       paint: Wrench,
       assembly: Car,
-      externalRepair: Truck
+      externalRepair: Truck,
+      dm: Boxes
     }
     const areas = PRODUCTION_AREA_ORDER.map(key => ({
       key,
@@ -137,7 +138,12 @@ export function useDepartmentNavPages() {
         navTo({
           department: 'production',
           productionArea: key,
-          ...(key === 'assembly' || key === 'body' || key === 'paint' || key === 'externalRepair' || nav.productionPage === 'overview'
+          ...(key === 'assembly' ||
+          key === 'body' ||
+          key === 'paint' ||
+          key === 'externalRepair' ||
+          key === 'dm' ||
+          nav.productionPage === 'overview'
             ? {
                 productionPage: 'home' as const,
                 ...(key === 'externalRepair'
@@ -219,7 +225,7 @@ export function useDepartmentNavPages() {
   }, [canViewPage, nav.productionPage, navLoading, navTo, orgUnits, t])
 
   const buildShopModulePages = useCallback(
-    (area: 'assembly' | 'externalRepair'): NavPageItem[] => {
+    (area: 'assembly' | 'externalRepair' | 'dm'): NavPageItem[] => {
       const go = (patch: Parameters<typeof navTo>[0]) =>
         navTo({
           department: 'production',
@@ -339,13 +345,16 @@ export function useDepartmentNavPages() {
     () => buildShopModulePages('externalRepair'),
     [buildShopModulePages]
   )
+  const dmPages = useMemo(() => buildShopModulePages('dm'), [buildShopModulePages])
 
   const externalRepairDepartmentSelected = useMemo(() => {
     const id = nav.externalRepairSectionId
     if (!id || nav.productionArea !== 'externalRepair') return false
     const site = externalRepairSiteForSelection(orgUnits, id)
     if (!site) return false
-    return externalRepairDepartments(orgUnits, site.id).some(dept => dept.id === id)
+    const departments = externalRepairDepartments(orgUnits, site.id)
+    if (departments.length === 0) return true
+    return departments.some(dept => dept.id === id)
   }, [nav.externalRepairSectionId, nav.productionArea, orgUnits])
 
   const lineShopPages = useCallback(
@@ -542,6 +551,7 @@ export function useDepartmentNavPages() {
       if (nav.productionArea === 'body') return bodyPages
       if (nav.productionArea === 'paint') return paintPages
       if (nav.productionArea === 'externalRepair') return externalRepairPages
+      if (nav.productionArea === 'dm') return dmPages
       return assemblyPages
     }
     if (dept === 'planning') return planningPages
@@ -570,7 +580,10 @@ export function useDepartmentNavPages() {
         return site?.id === pageKey
       }
       return (
-        (nav.productionArea === 'assembly' || nav.productionArea === 'body' || nav.productionArea === 'paint') &&
+        (nav.productionArea === 'assembly' ||
+          nav.productionArea === 'body' ||
+          nav.productionArea === 'paint' ||
+          nav.productionArea === 'dm') &&
         nav.productionPage !== 'overview' &&
         nav.productionPage === pageKey
       )
@@ -622,6 +635,7 @@ export function useDepartmentNavPages() {
     externalRepairPages,
     externalRepairModulePages,
     externalRepairDepartmentSelected,
+    dmPages,
     engineeringPages,
     planningPages,
     warehousesPages,

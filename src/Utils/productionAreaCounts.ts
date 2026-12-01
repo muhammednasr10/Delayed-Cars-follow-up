@@ -13,6 +13,7 @@ export const PRODUCTION_AREA_ORG_NAME_CANDIDATES: Record<ProductionArea, readonl
   body: ['البودي', 'البودى'],
   paint: ['الدهان'],
   assembly: ['التجميع'],
+  dm: ['DM', 'Dm', 'dm'],
   externalRepair: [
     'الإصلاح النهائي',
     'الإصلاح النهائى',
@@ -28,16 +29,11 @@ export const PRODUCTION_AREA_ORG_NAME_CANDIDATES: Record<ProductionArea, readonl
 }
 
 /** المواقع تحت الإصلاح النهائي / الخارجي. */
-export const EXTERNAL_REPAIR_SITE_NAMES = ['غبور', 'القصراوى', 'القصرواى'] as const
+export const EXTERNAL_REPAIR_SITE_NAMES = ['غبور', 'القصراوى', 'القصراوي', 'القصرواى', 'القصرواي'] as const
 
-/** الأقسام الثلاثة تحت كل موقع. */
-export const EXTERNAL_REPAIR_DEPARTMENT_NAMES = [
-  'ريبير نهائى',
-  'ريبير نهائي',
-  'إصلاح الدهان',
-  'التسليم النهائى',
-  'التسليم النهائي'
-] as const
+export function isDmOrgName(name: string): boolean {
+  return PRODUCTION_AREA_ORG_NAME_CANDIDATES.dm.some(item => item.toLowerCase() === name.trim().toLowerCase())
+}
 
 export function productionAreaOrgUnitId(units: FactoryOrgUnit[], area: ProductionArea): string | null {
   // الإصلاح النهائي إدارة علوية في الإدارات (وليس قسماً تحت الإنتاج فقط).
@@ -53,11 +49,32 @@ export function productionAreaOrgUnitId(units: FactoryOrgUnit[], area: Productio
       if (top) return top.id
     }
   }
+  if (area === 'dm') return dmOrgUnit(units)?.id ?? null
   for (const name of PRODUCTION_AREA_ORG_NAME_CANDIDATES[area]) {
     const id = findOrgUnitIdByPath(units, ['الإنتاج', name])
     if (id) return id
   }
   return null
+}
+
+/** وحدة DM في الهيكل. تُفضَّل الموجودة تحت الإصلاح الخارجي. */
+export function dmOrgUnit(units: FactoryOrgUnit[]): FactoryOrgUnit | null {
+  const matches = units.filter(unit => unit.isActive && isDmOrgName(unit.name))
+  if (matches.length === 0) return null
+  const repairId = productionAreaOrgUnitId(units, 'externalRepair')
+  if (repairId) {
+    const byId = new Map(units.map(unit => [unit.id, unit]))
+    const underRepair = matches.find(unit => {
+      let parentId = unit.parentId
+      while (parentId) {
+        if (parentId === repairId) return true
+        parentId = byId.get(parentId)?.parentId ?? null
+      }
+      return false
+    })
+    if (underRepair) return underRepair
+  }
+  return matches.slice().sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'ar'))[0] ?? null
 }
 
 function activeChildrenOf(units: FactoryOrgUnit[], parentId: string): FactoryOrgUnit[] {
@@ -66,24 +83,27 @@ function activeChildrenOf(units: FactoryOrgUnit[], parentId: string): FactoryOrg
     .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'ar'))
 }
 
+function normalizeOrgName(name: string): string {
+  return name.trim().replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي')
+}
+
 function isPreferredName(name: string, preferred: readonly string[]): boolean {
-  return preferred.some(item => item === name)
+  const normalized = normalizeOrgName(name)
+  return preferred.some(item => normalizeOrgName(item) === normalized)
 }
 
 /** مواقع غبور / القصراوى المباشرة تحت الإصلاح النهائي. */
 export function externalRepairSites(units: FactoryOrgUnit[]): FactoryOrgUnit[] {
   const parentId = productionAreaOrgUnitId(units, 'externalRepair')
   if (!parentId) return []
-  const children = activeChildrenOf(units, parentId)
+  const children = activeChildrenOf(units, parentId).filter(unit => !isDmOrgName(unit.name))
   const preferred = children.filter(unit => isPreferredName(unit.name, EXTERNAL_REPAIR_SITE_NAMES))
   return preferred.length > 0 ? preferred : children
 }
 
-/** الأقسام الثلاثة تحت موقع (ريبير نهائى / إصلاح الدهان / التسليم النهائى). */
+/** كل الأقسام النشطة تحت الموقع. DM له تبويب إنتاج مستقل فلا يظهر هنا. */
 export function externalRepairDepartments(units: FactoryOrgUnit[], siteId: string): FactoryOrgUnit[] {
-  const children = activeChildrenOf(units, siteId)
-  const preferred = children.filter(unit => isPreferredName(unit.name, EXTERNAL_REPAIR_DEPARTMENT_NAMES))
-  return preferred.length > 0 ? preferred : children
+  return activeChildrenOf(units, siteId).filter(unit => !isDmOrgName(unit.name))
 }
 
 /** @deprecated التبويبات العليا بقت المواقع — يُرجع مواقع الإصلاح. */

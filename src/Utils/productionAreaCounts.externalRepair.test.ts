@@ -5,6 +5,7 @@ import {
   externalRepairSections,
   externalRepairSiteForSelection,
   externalRepairSites,
+  productionAreaOrgUnitId,
   resolveExternalRepairWorkforceUnitId
 } from './productionAreaCounts'
 
@@ -43,12 +44,21 @@ describe('externalRepairSites / departments', () => {
     expect(externalRepairSections(units).map(u => u.id)).toEqual(['ghab', 'qasr'])
   })
 
-  it('returns the three departments under a site', () => {
-    expect(externalRepairDepartments(units, 'ghab').map(u => u.id)).toEqual([
+  it('returns every active department under a site, including الإصلاح النهائي', () => {
+    const withFinal = [...units, unit('g-named', 'الإصلاح النهائي', 'ghab', 4)]
+    expect(externalRepairDepartments(withFinal, 'ghab').map(u => u.id)).toEqual([
       'g-final',
       'g-paint',
-      'g-delivery'
+      'g-delivery',
+      'g-named'
     ])
+  })
+
+  it('keeps DM out of the repair sites and resolves it as its own area', () => {
+    const withDm = [...units, unit('dm', 'DM', 'repair', 3)]
+    expect(externalRepairSites(withDm).map(u => u.id)).toEqual(['ghab', 'qasr'])
+    expect(externalRepairDepartments(withDm, 'repair').map(u => u.id)).not.toContain('dm')
+    expect(productionAreaOrgUnitId(withDm, 'dm')).toBe('dm')
   })
 
   it('resolves site from a selected department', () => {
@@ -59,6 +69,15 @@ describe('externalRepairSites / departments', () => {
   it('resolves workforce unit to the first department when a site is selected', () => {
     expect(resolveExternalRepairWorkforceUnitId(units, 'ghab')).toBe('g-final')
     expect(resolveExternalRepairWorkforceUnitId(units, 'g-paint')).toBe('g-paint')
+  })
+
+  it('treats القصراوي and القصراوى as the same site name', () => {
+    const yeh = [
+      unit('prod', 'الإنتاج', null),
+      unit('repair', 'الإصلاح الخارجي', 'prod'),
+      unit('qasr', 'القصراوي', 'repair', 1)
+    ]
+    expect(externalRepairSites(yeh).map(u => u.id)).toEqual(['qasr'])
   })
 
   it('matches legacy الإصلاح الخارجى parent name', () => {

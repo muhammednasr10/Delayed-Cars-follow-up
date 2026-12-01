@@ -49,7 +49,8 @@ export function DepartmentTopBar() {
     (nav.productionArea === 'assembly' ||
       nav.productionArea === 'body' ||
       nav.productionArea === 'paint' ||
-      nav.productionArea === 'externalRepair') &&
+      nav.productionArea === 'externalRepair' ||
+      nav.productionArea === 'dm') &&
     nav.productionPage !== 'overview'
   const hasSectionPages =
     !isGlobalHomeActive &&

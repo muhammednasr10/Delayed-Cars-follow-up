@@ -7,7 +7,8 @@ export function useLineSection(): ProductionArea {
     productionArea === 'body' ||
     productionArea === 'paint' ||
     productionArea === 'assembly' ||
-    productionArea === 'externalRepair'
+    productionArea === 'externalRepair' ||
+    productionArea === 'dm'
   ) {
     return productionArea
   }

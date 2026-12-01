@@ -5,6 +5,7 @@ import {
   buildDailyDetailSheetRows,
   buildDailyShortageExcelSheets,
   buildFamilyCountSummaryBlock,
+  delayDaysAsOf,
   formatDailyReportDate,
   summarizeCausingDepartments
 } from './missingPartDailyReportExcel'
@@ -106,6 +107,18 @@ describe('summarizeCausingDepartments', () => {
   })
 })
 
+const detailLabels = {
+  vin: 'رقم الشاسيه',
+  model: 'الموديل',
+  color: 'اللون',
+  reason: 'السبب',
+  causingDepartment: 'القسم المتسبب',
+  reasonClass: 'تصنيف السبب',
+  delayDays: 'عدد أيام التأخير',
+  expectedEnd: 'تاريخ الإنتهاء المتوقع',
+  daysUntilArchive: 'أيام حتى الأرشيف'
+}
+
 describe('daily shortage excel layout', () => {
   it('formats the activity day as DD/MM/YYYY', () => {
     expect(formatDailyReportDate('2026-10-26')).toBe('26/10/2026')
@@ -130,17 +143,16 @@ describe('daily shortage excel layout', () => {
     expect(block[2]?.[0]).toBe(3)
   })
 
+  it('counts delay days through the report day, and 0 when the shortage starts later', () => {
+    expect(delayDaysAsOf('2026-10-24T08:00:00', '2026-10-26')).toBe(3)
+    expect(delayDaysAsOf('2026-10-26T08:00:00', '2026-10-26')).toBe(1)
+    expect(delayDaysAsOf('2026-10-27T08:00:00', '2026-10-26')).toBe(0)
+  })
+
   it('exports detail rows in reference column order', () => {
     const rows = buildDailyDetailSheetRows(
       [line({ id: '1', vehicleId: 'v1', vin: '5118', partDescription: 'مسامير زوايا مفقودة' })],
-      {
-        vin: 'رقم الشاسيه',
-        model: 'الموديل',
-        color: 'اللون',
-        reason: 'السبب',
-        causingDepartment: 'القسم المتسبب',
-        reasonClass: 'تصنيف السبب'
-      },
+      detailLabels,
       () => 'نقص مخزون',
       () => 'مخزن CKD'
     )
@@ -163,10 +175,28 @@ describe('daily shortage excel layout', () => {
       dayKey: '2026-10-26',
       models,
       newItems: [line({ id: '1', vehicleId: 'v1', vin: '1001' })],
-      completedItems: [line({ id: '2', vehicleId: 'v2', vin: '1002', modelName: 'GD' })],
+      completedItems: [
+        line({
+          id: '2',
+          vehicleId: 'v2',
+          vin: '1002',
+          modelName: 'GD',
+          createdAt: '2026-10-20T10:00:00',
+          shortageResolvedAt: '2026-10-26T10:00:00'
+        }),
+        line({
+          id: '2b',
+          vehicleId: 'v2',
+          vin: '1002',
+          modelName: 'GD',
+          partDescription: 'قطعة تانية',
+          createdAt: '2026-10-24T10:00:00',
+          shortageResolvedAt: '2026-10-26T12:00:00'
+        })
+      ],
       currentItems: [
-        line({ id: '3', vehicleId: 'v3', vin: '1003' }),
-        line({ id: '4', vehicleId: 'v4', vin: '1004', modelName: 'GD' })
+        line({ id: '3', vehicleId: 'v3', vin: '1003', createdAt: '2026-10-26T08:00:00' }),
+        line({ id: '4', vehicleId: 'v4', vin: '1004', modelName: 'GD', createdAt: '2026-10-24T08:00:00' })
       ],
       sheetNames: {
         summary: 'ملخص',
@@ -180,14 +210,7 @@ describe('daily shortage excel layout', () => {
         currentTitle: 'ملخص السيارات الحالية بتاريخ',
         total: 'Total'
       },
-      detailLabels: {
-        vin: 'رقم الشاسيه',
-        model: 'الموديل',
-        color: 'اللون',
-        reason: 'السبب',
-        causingDepartment: 'القسم المتسبب',
-        reasonClass: 'تصنيف السبب'
-      },
+      detailLabels,
       reasonLabel: code => code,
       departmentLabel: code => code
     })
@@ -200,7 +223,24 @@ describe('daily shortage excel layout', () => {
     ])
     expect(sheets[0]?.rows[0]?.[0]).toBe('26/10/2026')
     expect(sheets[0]?.headerRows).toEqual([0, 1, 5, 6, 10, 11])
-    expect(sheets[3]?.rows[0]?.[0]).toBe('رقم الشاسيه')
+    expect(sheets[1]?.rows[0]).toEqual([
+      'رقم الشاسيه',
+      'الموديل',
+      'اللون',
+      'السبب',
+      'القسم المتسبب',
+      'تصنيف السبب'
+    ])
+    expect(sheets[2]?.rows[0]?.slice(-1)).toEqual(['أيام حتى الأرشيف'])
+    expect(sheets[2]?.rows[1]?.[0]).toBe('1002')
+    expect(sheets[2]?.rows[1]?.[6]).toBe(7)
+    expect(sheets[2]?.rows[2]?.[6]).toBe(7)
+    expect(sheets[3]?.rows[0]?.slice(-2)).toEqual(['عدد أيام التأخير', 'تاريخ الإنتهاء المتوقع'])
     expect(sheets[3]?.rows.length).toBe(3)
+    const currentByVin = new Map(sheets[3]!.rows.slice(1).map(row => [row[0], row]))
+    expect(currentByVin.get('1003')?.[6]).toBe(1)
+    expect(currentByVin.get('1003')?.[7]).toBe('')
+    expect(currentByVin.get('1004')?.[6]).toBe(3)
+    expect(currentByVin.get('1004')?.[7]).toBe('')
   })
 })

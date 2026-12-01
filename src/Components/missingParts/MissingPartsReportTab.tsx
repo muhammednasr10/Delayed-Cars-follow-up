@@ -176,7 +176,10 @@ export function MissingPartsReportTab({ mode, items, reasons, departments, loadi
         color: t('mp.cols.color'),
         reason: t('mp.cols.reason'),
         causingDepartment: t('mp.cols.causingDepartment'),
-        reasonClass: t('mp.cols.reasonClass')
+        reasonClass: t('mp.cols.reasonClass'),
+        delayDays: t('mp.reportDailySheets.delayDays'),
+        expectedEnd: t('mp.reportDailySheets.expectedEnd'),
+        daysUntilArchive: t('mp.reportDailySheets.daysUntilArchive')
       },
       reasonLabel: code => mpLookupLabel(reasons, code, lang),
       departmentLabel: code => mpLookupLabel(departments, code, lang)

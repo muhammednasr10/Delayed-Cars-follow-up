@@ -20,7 +20,7 @@ export const WORKER_PROFILE_TAB_ORDER = ['data', 'station', 'equipment', 'attend
 
 export type WorkerProfileTab = (typeof WORKER_PROFILE_TAB_ORDER)[number]
 
-export const PRODUCTION_AREA_ORDER = ['body', 'paint', 'assembly', 'externalRepair'] as const
+export const PRODUCTION_AREA_ORDER = ['body', 'paint', 'assembly', 'externalRepair', 'dm'] as const
 
 export type ProductionArea = (typeof PRODUCTION_AREA_ORDER)[number]
 

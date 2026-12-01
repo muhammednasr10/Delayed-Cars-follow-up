@@ -1,7 +1,7 @@
 import type { MissingPartDetail } from '../Types/missingPart'
 import type { VehicleModel } from '../Types/settings'
 import type { ExcelSheet } from './tableExport'
-import { buildFamilyVehicleCounts } from './missingPartPageUtils'
+import { buildFamilyVehicleCounts, localDayKey, shortageDurationDays } from './missingPartPageUtils'
 import { formatVehicleColorLabel } from './vehicleColorLabel'
 
 export type CausingSummaryLine = {
@@ -89,6 +89,36 @@ export type DailyReportDetailLabels = {
   reason: string
   causingDepartment: string
   reasonClass: string
+  delayDays: string
+  expectedEnd: string
+  daysUntilArchive: string
+}
+
+/** Inclusive calendar days from the shortage day through asOfDay. Same day = 1. Future start = 0. */
+export function delayDaysAsOf(createdAt: string, asOfDayKey: string): number | null {
+  const from = localDayKey(createdAt)
+  if (!from || !/^\d{4}-\d{2}-\d{2}$/.test(asOfDayKey)) return null
+  const [fy, fm, fd] = from.split('-').map(Number)
+  const [ty, tm, td] = asOfDayKey.split('-').map(Number)
+  if (!fy || !fm || !fd || !ty || !tm || !td) return null
+  const start = Date.UTC(fy, fm - 1, fd)
+  const end = Date.UTC(ty, tm - 1, td)
+  if (end < start) return 0
+  return Math.floor((end - start) / 86_400_000) + 1
+}
+
+function daysUntilArchiveByVehicle(items: MissingPartDetail[]): Map<string, number | null> {
+  const byVehicle = new Map<string, MissingPartDetail[]>()
+  for (const item of items) {
+    const list = byVehicle.get(item.vehicleId) ?? []
+    list.push(item)
+    byVehicle.set(item.vehicleId, list)
+  }
+  const days = new Map<string, number | null>()
+  for (const [vehicleId, lines] of byVehicle) {
+    days.set(vehicleId, shortageDurationDays(lines))
+  }
+  return days
 }
 
 export type DailyReportSheetNames = {
@@ -116,11 +146,28 @@ export function buildFamilyCountSummaryBlock(
   ]
 }
 
+function detailBaseRow(
+  item: MissingPartDetail,
+  reasonLabel: (code: string) => string,
+  departmentLabel: (code: string) => string
+): Array<string | number> {
+  return [
+    item.vin,
+    item.modelName || '—',
+    formatVehicleColorLabel(item.colorName, item.colorCode) || '—',
+    item.partDescription.trim() || '—',
+    departmentLabel(item.department),
+    reasonLabel(item.reason)
+  ]
+}
+
 export function buildDailyDetailSheetRows(
   items: MissingPartDetail[],
   labels: DailyReportDetailLabels,
   reasonLabel: (code: string) => string,
-  departmentLabel: (code: string) => string
+  departmentLabel: (code: string) => string,
+  extra: 'none' | 'current' | 'completed' = 'none',
+  asOfDayKey = ''
 ): Array<Array<string | number>> {
   const sorted = [...items].sort(
     (a, b) =>
@@ -128,23 +175,31 @@ export function buildDailyDetailSheetRows(
       a.modelName.localeCompare(b.modelName, 'ar') ||
       a.partDescription.localeCompare(b.partDescription, 'ar')
   )
+  const header = [
+    labels.vin,
+    labels.model,
+    labels.color,
+    labels.reason,
+    labels.causingDepartment,
+    labels.reasonClass
+  ]
+  if (extra === 'current') header.push(labels.delayDays, labels.expectedEnd)
+  if (extra === 'completed') header.push(labels.daysUntilArchive)
+
+  const archiveDays = extra === 'completed' ? daysUntilArchiveByVehicle(sorted) : null
+
   return [
-    [
-      labels.vin,
-      labels.model,
-      labels.color,
-      labels.reason,
-      labels.causingDepartment,
-      labels.reasonClass
-    ],
-    ...sorted.map(item => [
-      item.vin,
-      item.modelName || '—',
-      formatVehicleColorLabel(item.colorName, item.colorCode) || '—',
-      item.partDescription.trim() || '—',
-      departmentLabel(item.department),
-      reasonLabel(item.reason)
-    ])
+    header,
+    ...sorted.map(item => {
+      const row = detailBaseRow(item, reasonLabel, departmentLabel)
+      if (extra === 'current') {
+        row.push(delayDaysAsOf(item.createdAt, asOfDayKey) ?? '', '')
+      }
+      if (extra === 'completed') {
+        row.push(archiveDays?.get(item.vehicleId) ?? '')
+      }
+      return row
+    })
   ]
 }
 
@@ -211,7 +266,8 @@ export function buildDailyShortageExcelSheets(input: {
         input.completedItems,
         input.detailLabels,
         input.reasonLabel,
-        input.departmentLabel
+        input.departmentLabel,
+        'completed'
       )
     },
     {
@@ -220,7 +276,9 @@ export function buildDailyShortageExcelSheets(input: {
         input.currentItems,
         input.detailLabels,
         input.reasonLabel,
-        input.departmentLabel
+        input.departmentLabel,
+        'current',
+        input.dayKey
       )
     }
   ]

@@ -26,7 +26,7 @@ import { ExportableTable } from '../../Components/ExportableTable'
 import type { Employee, EmployeeInput } from '../../Types/employee'
 import type { FactoryOrgUnit } from '../../Types/factoryOrg'
 import type { WorkArea } from '../../Types/settings'
-import { employeeMatchesOrgFilter } from '../../Utils/employeeOrgPicker'
+import { employeeMatchesOrgFilter, orgPathFromLeaf } from '../../Utils/employeeOrgPicker'
 import { excludeAncestorManagers } from '../../Utils/employeeHierarchy'
 import { assemblyOrgPath, filterAssemblyWorkforce } from '../../Utils/assemblyWorkforce'
 import { isCurrentRosterEmployee, isFormerEmployee } from '../../Utils/employeeRoster'
@@ -137,8 +137,12 @@ export function OrgStructurePage({
     setSaving(true)
     setActionError('')
     try {
-      if (editing) await updateEmployee(editing.id, input)
-      else await createEmployee(input)
+      const scoped =
+        !editing && orgUnitFilterId && !input.factoryOrgUnitId
+          ? { ...input, factoryOrgUnitId: orgUnitFilterId }
+          : input
+      if (editing) await updateEmployee(editing.id, scoped)
+      else await createEmployee(scoped)
       await reload()
       flash(editing ? t('settings.updated') : t('settings.added'))
       setFormOpen(false)
@@ -342,7 +346,13 @@ export function OrgStructurePage({
         editing={editing}
         employees={workforceEmployees}
         orgUnits={orgUnits}
-        defaultOrgPath={isAssemblyScope ? assemblyOrgPath(orgUnits) : undefined}
+        defaultOrgPath={
+          orgUnitFilterId
+            ? orgPathFromLeaf(orgUnitFilterId, orgUnits)
+            : isAssemblyScope
+              ? assemblyOrgPath(orgUnits)
+              : undefined
+        }
         busy={saving}
         onClose={() => setFormOpen(false)}
         onSubmit={submitForm}
