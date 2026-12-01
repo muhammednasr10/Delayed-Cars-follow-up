@@ -3,6 +3,7 @@ import type { FactoryOrgUnit } from '../Types/factoryOrg'
 import {
   attendanceByProductionArea,
   openShortagesByProductionArea,
+  planExternalRepairUnderProduction,
   productionAreaOrgUnitId,
   shortageVehicleCountsByArea
 } from './productionAreaCounts'
@@ -28,16 +29,47 @@ describe('productionAreaOrgUnitId', () => {
     expect(productionAreaOrgUnitId(units, 'externalRepair')).toBe('repair')
   })
 
-  it('prefers top-level الإصلاح النهائي over the production section', () => {
+  it('prefers الإصلاح الخارجي under الإنتاج over a top-level administration', () => {
     const withTop = [
       ...units,
       { id: 'final', name: 'الإصلاح النهائي', parentId: null, unitKind: 'administration' as const, sortOrder: 10, isActive: true }
     ]
-    expect(productionAreaOrgUnitId(withTop, 'externalRepair')).toBe('final')
+    expect(productionAreaOrgUnitId(withTop, 'externalRepair')).toBe('repair')
+  })
+
+  it('falls back to a top-level administration when the production section is missing', () => {
+    const topOnly = [
+      unit('prod', 'الإنتاج', null),
+      { id: 'final', name: 'الإصلاح النهائي', parentId: null, unitKind: 'administration' as const, sortOrder: 10, isActive: true }
+    ]
+    expect(productionAreaOrgUnitId(topOnly, 'externalRepair')).toBe('final')
   })
 
   it('returns null when the area is missing from the org tree', () => {
     expect(productionAreaOrgUnitId([units[0], units[3]], 'paint')).toBeNull()
+  })
+})
+
+describe('planExternalRepairUnderProduction', () => {
+  it('moves a top-level الإدارة under الإنتاج and turns its sections into subsections', () => {
+    const tree = [
+      unit('prod', 'الإنتاج', null),
+      unit('body', 'البودي', 'prod'),
+      { id: 'final', name: 'الإصلاح النهائي', parentId: null, unitKind: 'administration' as const, sortOrder: 10, isActive: true },
+      unit('ghab', 'غبور', 'final'),
+      unit('qasr', 'القصراوى', 'final')
+    ]
+    expect(planExternalRepairUnderProduction(tree)).toEqual({
+      unitId: 'final',
+      parentId: 'prod',
+      name: 'الإصلاح الخارجي',
+      sortOrder: 1,
+      sectionChildIds: ['ghab', 'qasr']
+    })
+  })
+
+  it('leaves a section already named الإصلاح الخارجي under الإنتاج', () => {
+    expect(planExternalRepairUnderProduction(units)).toBeNull()
   })
 })
 

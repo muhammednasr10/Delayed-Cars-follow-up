@@ -1247,7 +1247,7 @@ export const translations = {
     },
     externalRepair: {
       noSections:
-        'لا توجد مواقع تحت «الإصلاح النهائي» في الهيكل التنظيمي. أضف غبور والقصراوى ثم ريبير نهائى / إصلاح الدهان / التسليم النهائى تحت كل موقع من الإعدادات ← الإدارات.',
+        'لا توجد مواقع تحت قسم «الإصلاح الخارجي» داخل الإنتاج. أضف غبور والقصراوى ثم ريبير نهائى / إصلاح الدهان / التسليم النهائى تحت كل موقع من الإعدادات ← الإدارات.',
       noSectionsShort: 'أضف مواقع من الإعدادات',
       sectionHint: 'اختر الموقع ثم القسم من الشريط العلوي — العمالة (مشرفين وفنيين) بنفس تبويبات التجميع.',
       workforceEmpty: 'لا يوجد موظفون مرتبطون بهذا القسم في الهيكل التنظيمي.'
@@ -5414,7 +5414,7 @@ export const translations = {
     },
     externalRepair: {
       noSections:
-        'No sites under Final repair in the org tree. Add Ghabbour and El-Qasrawy, then Final repair / Paint repair / Final delivery under each site in Settings → Administrations.',
+        'No sites under the External repair section inside Production. Add Ghabbour and El-Qasrawy, then Final repair / Paint repair / Final delivery under each site in Settings → Administrations.',
       noSectionsShort: 'Add sites from Settings',
       sectionHint: 'Pick the site then the section from the top bar — workforce (supervisors and technicians) like Assembly.',
       workforceEmpty: 'No employees linked to this section in the organizational structure.'

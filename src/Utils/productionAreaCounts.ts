@@ -28,15 +28,22 @@ export const PRODUCTION_AREA_ORG_NAME_CANDIDATES: Record<ProductionArea, readonl
   ]
 }
 
-/** المواقع تحت الإصلاح النهائي / الخارجي. */
+/** المواقع تحت قسم الإصلاح الخارجي داخل الإنتاج. */
 export const EXTERNAL_REPAIR_SITE_NAMES = ['غبور', 'القصراوى', 'القصراوي', 'القصرواى', 'القصرواي'] as const
 
 export function isDmOrgName(name: string): boolean {
   return PRODUCTION_AREA_ORG_NAME_CANDIDATES.dm.some(item => item.toLowerCase() === name.trim().toLowerCase())
 }
 
+const EXTERNAL_REPAIR_CANONICAL_NAME = 'الإصلاح الخارجي'
+
 export function productionAreaOrgUnitId(units: FactoryOrgUnit[], area: ProductionArea): string | null {
-  // الإصلاح النهائي إدارة علوية في الإدارات (وليس قسماً تحت الإنتاج فقط).
+  if (area === 'dm') return dmOrgUnit(units)?.id ?? null
+  for (const name of PRODUCTION_AREA_ORG_NAME_CANDIDATES[area]) {
+    const id = findOrgUnitIdByPath(units, ['الإنتاج', name])
+    if (id) return id
+  }
+  // لو لسه إدارة علوية قبل ما تترجع قسم تحت الإنتاج.
   if (area === 'externalRepair') {
     for (const name of PRODUCTION_AREA_ORG_NAME_CANDIDATES.externalRepair) {
       const top = units.find(
@@ -49,12 +56,54 @@ export function productionAreaOrgUnitId(units: FactoryOrgUnit[], area: Productio
       if (top) return top.id
     }
   }
-  if (area === 'dm') return dmOrgUnit(units)?.id ?? null
-  for (const name of PRODUCTION_AREA_ORG_NAME_CANDIDATES[area]) {
-    const id = findOrgUnitIdByPath(units, ['الإنتاج', name])
-    if (id) return id
-  }
   return null
+}
+
+/** يرجع خطة نقل الإصلاح الخارجي ليبقى قسماً تحت الإنتاج، أو null لو الهيكل سليم. */
+export function planExternalRepairUnderProduction(units: FactoryOrgUnit[]): {
+  unitId: string
+  parentId: string
+  name: string
+  sortOrder: number
+  sectionChildIds: string[]
+} | null {
+  const production = units.find(
+    unit => unit.isActive && unit.parentId == null && unit.unitKind === 'administration' && unit.name === 'الإنتاج'
+  )
+  if (!production) return null
+  const names = new Set<string>(PRODUCTION_AREA_ORG_NAME_CANDIDATES.externalRepair)
+  const underProduction = units.find(unit => unit.isActive && unit.parentId === production.id && names.has(unit.name))
+  const root = units.find(
+    unit =>
+      unit.isActive &&
+      unit.id !== production.id &&
+      unit.parentId == null &&
+      unit.unitKind === 'administration' &&
+      names.has(unit.name)
+  )
+  const target = underProduction ?? root
+  if (!target) return null
+  const sectionChildIds = units.filter(unit => unit.parentId === target.id && unit.unitKind === 'section').map(unit => unit.id)
+  if (
+    underProduction &&
+    !root &&
+    underProduction.unitKind === 'section' &&
+    underProduction.name === EXTERNAL_REPAIR_CANONICAL_NAME &&
+    sectionChildIds.length === 0
+  ) {
+    return null
+  }
+  const sortOrder =
+    target.parentId === production.id
+      ? target.sortOrder
+      : Math.max(0, ...units.filter(unit => unit.parentId === production.id).map(unit => unit.sortOrder)) + 1
+  return {
+    unitId: target.id,
+    parentId: production.id,
+    name: EXTERNAL_REPAIR_CANONICAL_NAME,
+    sortOrder,
+    sectionChildIds
+  }
 }
 
 /** وحدة DM في الهيكل. تُفضَّل الموجودة تحت الإصلاح الخارجي. */

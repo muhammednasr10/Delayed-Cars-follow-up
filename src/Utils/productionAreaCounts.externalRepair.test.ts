@@ -96,7 +96,7 @@ describe('externalRepairSites / departments', () => {
     expect(externalRepairSites(legacy).map(u => u.id)).toEqual(['ghab'])
   })
 
-  it('prefers top-level إدارة الإصلاح النهائي', () => {
+  it('falls back to a top-level administration when the section is missing', () => {
     const topLevel = [
       unit('prod', 'الإنتاج', null),
       unit('final', 'الإصلاح النهائي', null),

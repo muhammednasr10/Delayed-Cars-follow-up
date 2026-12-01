@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase'
 import type { FactoryOrgUnit, FactoryOrgUnitInput } from '../Types/factoryOrg'
 import { validateFactoryOrgParent } from '../Utils/factoryOrgHierarchy'
+import { planExternalRepairUnderProduction } from '../Utils/productionAreaCounts'
 
 function requireClient() {
   if (!supabase) throw new Error('Supabase is not configured. Check .env')
@@ -32,12 +33,57 @@ function mapRow(row: Row, parentName?: string | null): FactoryOrgUnit {
   }
 }
 
+let externalRepairPlacement: Promise<boolean> | null = null
+let externalRepairPlacementSkipped = false
+
+async function placeExternalRepairUnderProduction(units: FactoryOrgUnit[]): Promise<boolean> {
+  if (externalRepairPlacementSkipped) return false
+  const plan = planExternalRepairUnderProduction(units)
+  if (!plan) return false
+  if (!externalRepairPlacement) {
+    externalRepairPlacement = (async () => {
+      const client = requireClient()
+      const { error } = await client
+        .from('factory_org_units')
+        .update({
+          parent_id: plan.parentId,
+          unit_kind: 'section',
+          name: plan.name,
+          is_active: true,
+          sort_order: plan.sortOrder
+        })
+        .eq('id', plan.unitId)
+      if (error) {
+        externalRepairPlacementSkipped = true
+        console.warn(error.message)
+        return false
+      }
+      if (plan.sectionChildIds.length > 0) {
+        const { error: childError } = await client
+          .from('factory_org_units')
+          .update({ unit_kind: 'subsection' })
+          .in('id', plan.sectionChildIds)
+        if (childError) console.warn(childError.message)
+      }
+      return true
+    })().finally(() => {
+      externalRepairPlacement = null
+    })
+  }
+  return externalRepairPlacement
+}
+
 export async function getFactoryOrgUnits(opts?: { includeInactive?: boolean }): Promise<FactoryOrgUnit[]> {
-  let q = requireClient().from('factory_org_units').select('*').order('sort_order').order('name')
-  if (!opts?.includeInactive) q = q.eq('is_active', true)
-  const { data, error } = await q
-  if (error) throw new Error(error.message)
-  const rows = (data ?? []) as Row[]
+  const load = async () => {
+    let q = requireClient().from('factory_org_units').select('*').order('sort_order').order('name')
+    if (!opts?.includeInactive) q = q.eq('is_active', true)
+    const { data, error } = await q
+    if (error) throw new Error(error.message)
+    return (data ?? []) as Row[]
+  }
+  let rows = await load()
+  const moved = await placeExternalRepairUnderProduction(rows.map(row => mapRow(row)))
+  if (moved) rows = await load()
   const nameById = new Map(rows.map(r => [r.id, r.name]))
   return rows.map(r => mapRow(r, r.parent_id ? (nameById.get(r.parent_id) ?? null) : null))
 }
