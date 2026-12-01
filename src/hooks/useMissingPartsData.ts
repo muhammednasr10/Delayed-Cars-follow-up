@@ -21,7 +21,7 @@ import {
 } from '../Utils/missingPartPageUtils'
 import { buildMissingPartTableRows } from '../Utils/missingPartDisplay'
 import { employeeMatchesOrgFilter } from '../Utils/employeeOrgPicker'
-import { productionAreaOrgUnitId } from '../Utils/productionAreaCounts'
+import { productionAreaOrgUnitId, shopScopeOrgUnitId } from '../Utils/productionAreaCounts'
 import { repeatedShortageVinKeys } from '../Utils/vinListConflict'
 import type { ListTab } from '../Components/missingParts/MissingPartsToolbar'
 
@@ -29,8 +29,12 @@ export function useMissingPartsData() {
   const { t } = useLang()
   const formatError = useFormatError()
   const { employees } = useEmployees()
-  const { productionArea } = useNavigation()
+  const { productionArea, externalRepairSectionId } = useNavigation()
   const { filterRecords, orgUnits } = useFactoryOrgScope(employees)
+  const shopOrgId =
+    productionArea === 'externalRepair' || productionArea === 'dm'
+      ? shopScopeOrgUnitId(orgUnits, productionArea, externalRepairSectionId)
+      : null
   const areaLock = productionArea === 'paint' ? 'paint' : null
 
   const [items, setItems] = useState<MissingPartDetail[]>([])
@@ -94,11 +98,15 @@ export function useMissingPartsData() {
 
   const scopedItems = useMemo(() => {
     const base = filterRecords(items)
+    if (shopOrgId) {
+      return base.filter(item => employeeMatchesOrgFilter(item.factoryOrgUnitId, shopOrgId, orgUnits))
+    }
+    if (productionArea === 'externalRepair' || productionArea === 'dm') return []
     if (!areaLock) return base
     const areaId = productionAreaOrgUnitId(orgUnits, areaLock)
     if (!areaId) return []
     return base.filter(item => employeeMatchesOrgFilter(item.factoryOrgUnitId, areaId, orgUnits))
-  }, [items, filterRecords, areaLock, orgUnits])
+  }, [items, filterRecords, areaLock, orgUnits, shopOrgId, productionArea])
 
   const loadNoteCounts = useCallback(async (parts: MissingPartDetail[]) => {
     const ids = [...new Set(parts.map(p => p.vehicleId))]

@@ -128,6 +128,17 @@ export function externalRepairSiteForSelection(
   return null
 }
 
+/** وحدة العمالة للتبويب المفتوح: قسم الإصلاح الخارجي، أو DM. التجميع مش داخل النطاق. */
+export function shopScopeOrgUnitId(
+  units: FactoryOrgUnit[],
+  area: ProductionArea,
+  externalRepairSectionId: string | null
+): string | null {
+  if (area === 'dm') return dmOrgUnit(units)?.id ?? null
+  if (area === 'externalRepair') return resolveExternalRepairWorkforceUnitId(units, externalRepairSectionId)
+  return null
+}
+
 /** إن كان المعرف موقعاً يُرجع أول قسم تحته؛ وإلا القسم نفسه. */
 export function resolveExternalRepairWorkforceUnitId(
   units: FactoryOrgUnit[],

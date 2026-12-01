@@ -12,10 +12,12 @@ type Props = {
   open: boolean
   onClose: () => void
   onReported?: (summary?: string) => void
+  /** عند الفتح من قسم منفصل، النقص يتسجل على الوحدة دي مش على التجميع. */
+  orgUnitId?: string | null
 }
 
-export function ReportMissingPartModal({ open, onClose, onReported }: Props) {
-  const form = useReportMissingPartForm(open, onClose, onReported)
+export function ReportMissingPartModal({ open, onClose, onReported, orgUnitId = null }: Props) {
+  const form = useReportMissingPartForm(open, onClose, onReported, orgUnitId)
   const { t } = form
 
   return (

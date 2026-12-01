@@ -5,6 +5,7 @@ import { pagePermForProduction } from '../../config/pageAccess'
 import { productivityNavVisible } from '../../config/pageTabAccess'
 import { isProductivityRecorder } from '../../Utils/assemblyAreas'
 import { HomePage } from './HomePage'
+import { ScopedShopHomePage } from './ScopedShopHomePage'
 import { MissingPartsPage } from './MissingPartsPage'
 import { ProductivityPage } from './ProductivityPage'
 import { TrainingMatrixPage } from './TrainingMatrixPage'
@@ -22,7 +23,7 @@ type Props = {
   workforceLabel?: string
 }
 
-/** نفس وحدات التجميع، مع تقييد العمالة على وحدة تنظيمية عند تمريرها. */
+/** وحدات القسم المفتوح. لو فيه وحدة تنظيمية، الأرقام تخصها ومش أرقام التجميع. */
 export function ShopModuleRoutes({ workforceOrgUnitId = null, workforceLabel }: Props) {
   const nav = useNavigation()
   const { profile } = useAuth()
@@ -31,6 +32,9 @@ export function ShopModuleRoutes({ workforceOrgUnitId = null, workforceLabel }: 
   const page = nav.productionPage
 
   if (page === 'home' && (navLoading || canViewPage(pagePermForProduction('home')))) {
+    if (workforceOrgUnitId) {
+      return <ScopedShopHomePage orgUnitId={workforceOrgUnitId} title={workforceLabel || ''} />
+    }
     return <HomePage />
   }
   if (page === 'missing' && (navLoading || canViewPage(pagePermForProduction('missing')))) {

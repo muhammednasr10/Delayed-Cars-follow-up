@@ -6,7 +6,8 @@ import {
   externalRepairSiteForSelection,
   externalRepairSites,
   productionAreaOrgUnitId,
-  resolveExternalRepairWorkforceUnitId
+  resolveExternalRepairWorkforceUnitId,
+  shopScopeOrgUnitId
 } from './productionAreaCounts'
 
 function unit(
@@ -64,6 +65,12 @@ describe('externalRepairSites / departments', () => {
   it('resolves site from a selected department', () => {
     expect(externalRepairSiteForSelection(units, 'g-paint')?.id).toBe('ghab')
     expect(externalRepairSiteForSelection(units, 'ghab')?.id).toBe('ghab')
+  })
+
+  it('scopes the open department away from assembly', () => {
+    expect(shopScopeOrgUnitId(units, 'externalRepair', 'g-paint')).toBe('g-paint')
+    expect(shopScopeOrgUnitId(units, 'assembly', 'g-paint')).toBeNull()
+    expect(shopScopeOrgUnitId([...units, unit('dm', 'DM', 'repair', 3)], 'dm', null)).toBe('dm')
   })
 
   it('resolves workforce unit to the first department when a site is selected', () => {

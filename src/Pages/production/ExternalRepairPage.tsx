@@ -12,7 +12,7 @@ import {
 } from '../../Utils/productionAreaCounts'
 import type { FactoryOrgUnit } from '../../Types/factoryOrg'
 
-/** الإصلاح الخارجي: مواقع → أقسام → نفس وحدات التجميع. */
+/** الإصلاح الخارجي: مواقع → أقسام، وأرقامها منفصلة عن التجميع. */
 export function ExternalRepairPage() {
   const { t } = useLang()
   const nav = useNavigation()

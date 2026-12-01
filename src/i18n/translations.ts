@@ -1673,6 +1673,9 @@ export const translations = {
         attendanceDesc: 'كفاءة حضور عمالة الدهان',
         orgMissing: 'قسم «الدهان» غير موجود تحت إدارة الإنتاج في الهيكل التنظيمي.'
       },
+      externalRepair: {
+        subtitle: 'أرقام هذا القسم فقط، منفصلة عن التجميع'
+      },
       engineering: {
         title: 'التخطيط — الرئيسية',
         subtitle: 'IPL والمحطات وموازنة الخط',
@@ -5837,6 +5840,9 @@ export const translations = {
         subtitle: 'Paint figures for today and this month',
         attendanceDesc: 'Paint workforce attendance efficiency',
         orgMissing: 'The paint section is not under production in the org structure.'
+      },
+      externalRepair: {
+        subtitle: 'Figures for this section only, separate from assembly'
       },
       engineering: {
         title: 'Planning — Home',

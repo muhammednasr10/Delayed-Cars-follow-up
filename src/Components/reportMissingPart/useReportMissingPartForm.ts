@@ -7,7 +7,7 @@ import { useMissingPartsUiPermissions } from '../../hooks/useMissingPartsUiPermi
 import { useLang } from '../../i18n/LanguageContext'
 import { getVehicleColors, getVehicleModels } from '../../services/settingsService'
 import { findExistingVehicleVins, getMissingPartsByVins, reportMissingPartsBatch } from '../../services/missingPartsService'
-import { defaultAdministrationId } from '../../Utils/employeeOrgPicker'
+import { defaultAdministrationId, orgPathFromLeaf, orgPathLabel } from '../../Utils/employeeOrgPicker'
 import { isStockShortageReason } from '../../Utils/mpLookupLabel'
 import { isValidVinLength, normalizeChassisVin } from '../../Utils/vinValidation'
 import { duplicateVinIndices } from '../../Utils/vinListConflict'
@@ -26,13 +26,18 @@ import {
 export function useReportMissingPartForm(
   open: boolean,
   onClose: () => void,
-  onReported?: (summary?: string) => void
+  onReported?: (summary?: string) => void,
+  orgUnitId: string | null = null
 ) {
   const { t } = useLang()
   const formatError = useFormatError()
   const { employees } = useEmployees()
-  const { scopeRootId, scopeLabel } = useFactoryOrgScope(employees)
+  const factoryScope = useFactoryOrgScope(employees)
   const { reasons, departments, orgUnits, addReason } = useMpLookups()
+  const scopeRootId = orgUnitId || factoryScope.scopeRootId
+  const scopeLabel = orgUnitId
+    ? orgPathLabel(orgPathFromLeaf(orgUnitId, orgUnits), orgUnits)
+    : factoryScope.scopeLabel
   const { canAssignFollowUp } = useMissingPartsUiPermissions()
   const [models, setModels] = useState<VehicleModel[]>([])
   const [colors, setColors] = useState<VehicleColor[]>([])
