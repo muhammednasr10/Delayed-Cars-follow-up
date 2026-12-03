@@ -218,18 +218,9 @@ export async function createInternalQualityIssue(
   input: InternalQualityIssueInput
 ): Promise<InternalQualityIssue> {
   const db = requireClient()
-  const row = await writeIssue(input, async (payload, select) =>
+  return writeIssue(input, async (payload, select) =>
     db.from('internal_quality_issues').insert(payload).select(select).single()
   )
-  const { tryCreateAutoRoutedMission } = await import('./missionAutoRouteService')
-  const { internalQualityMissionTitle } = await import('../Utils/missionAutoRouteTitles')
-  await tryCreateAutoRoutedMission({
-    eventType: 'internal_quality',
-    title: internalQualityMissionTitle(row.problem),
-    description: [row.problemType, row.problem, row.reportingWorkshop].filter(Boolean).join('\n'),
-    sourceInternalQualityId: row.id
-  })
-  return row
 }
 
 export async function updateInternalQualityIssue(

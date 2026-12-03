@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Factory } from 'lucide-react'
+import { useNavigation } from '../../Context/NavigationContext'
 import { useLang } from '../../i18n/LanguageContext'
 import { getFactoryOrgUnits } from '../../services/factoryOrgService'
+import { isDmHiddenProductionPage } from '../../Types/navigation'
 import { dmOrgUnit } from '../../Utils/productionAreaCounts'
 import type { FactoryOrgUnit } from '../../Types/factoryOrg'
 import { ShopModuleRoutes } from './ShopModuleRoutes'
@@ -9,8 +11,15 @@ import { ShopModuleRoutes } from './ShopModuleRoutes'
 /** تبويب DM: نفس وحدات الإنتاج، والعمالة مربوطة بوحدة DM في الإدارات. */
 export function DmAreaPage() {
   const { t } = useLang()
+  const nav = useNavigation()
   const [orgUnits, setOrgUnits] = useState<FactoryOrgUnit[]>([])
   const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    if (isDmHiddenProductionPage(nav.productionPage)) {
+      nav.navigate({ productionPage: 'home' })
+    }
+  }, [nav.productionPage, nav.navigate])
 
   useEffect(() => {
     let cancelled = false

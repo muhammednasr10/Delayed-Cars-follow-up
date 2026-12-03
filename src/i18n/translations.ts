@@ -212,7 +212,7 @@ export const translations = {
         summary: '{completed} مكتملة · {cancelled} ملغاة'
       },
       fixedRoutes: {
-        hint: 'عيّن موظفاً ثابتاً لكل نوع حدث — تُنشأ له مهمة تلقائياً عند التسجيل.',
+        hint: 'عيّن موظفاً ثابتاً لكل نوع حدث. يظهر له الإجمالي في «مهامي» بدل مهمة لكل تسجيل.',
         hint2: 'المهمة ترتبط بالمصدر (نواقص / خدش / تالف / جودة) ويمكن فتح أي طرف من الآخر.',
         readOnly: 'عرض فقط — تحتاج صلاحية تعيين المهام لتعديل التعيينات الثابتة.',
         saved: 'تم حفظ التعيين الثابت.',
@@ -229,11 +229,11 @@ export const translations = {
           external_quality: 'ملاحظة جودة خارجية'
         },
         eventHints: {
-          missing_part_vehicle: 'عند تبليغ نواقص لعربية — مهمة للموظف المعيَّن',
-          scratch: 'عند إضافة خدش جديد',
-          damaged_part: 'عند تسجيل جزء تالف',
-          internal_quality: 'عند تسجيل مشكلة جودة داخلية',
-          external_quality: 'عند تسجيل ملاحظة جودة (خارجية)'
+          missing_part_vehicle: 'مش مهمة لكل عربية. الموظف المعيَّن يشوف في «مهامي» إجمالي السيارات المفتوحة في النواقص.',
+          scratch: 'مش مهمة لكل خدش. الموظف المعيَّن يشوف في «مهامي» إجمالي الخدوش المفتوحة.',
+          damaged_part: 'مش مهمة لكل جزء. الموظف المعيَّن يشوف في «مهامي» إجمالي الأجزاء التالفة.',
+          internal_quality: 'مش مهمة لكل مشكلة. الموظف المعيَّن يشوف في «مهامي» إجمالي المشاكل المفتوحة.',
+          external_quality: 'مش مهمة لكل ملاحظة. الموظف المعيَّن يشوف في «مهامي» إجمالي الملاحظات المفتوحة.'
         },
         linkedCount: '{count} مهمة مربوطة'
       },
@@ -243,7 +243,15 @@ export const translations = {
         empty: 'لا توجد مهام مكلّف بها.',
         noEmployeeLink: 'حسابك غير مربوط بموظف.',
         noEmployeeHint: 'اطلب من المسؤول ربط حسابك بسجل موظف لعرض مهامك.',
-        rowHint: 'اضغط على السطر لعرض التفاصيل'
+        rowHint: 'اضغط على السطر لعرض التفاصيل',
+        shortageWatchOpen: 'افتح السجل',
+        watches: {
+          missing_part_vehicle: { title: 'نواقص السيارات', hint: 'إجمالي السيارات المفتوحة اللي عليك في النواقص' },
+          scratch: { title: 'الخدوش', hint: 'إجمالي الخدوش المفتوحة اللي عليك' },
+          damaged_part: { title: 'الأجزاء التالفة', hint: 'إجمالي الأجزاء التالفة المسجّلة' },
+          internal_quality: { title: 'الجودة الداخلية', hint: 'إجمالي مشاكل الجودة الداخلية المفتوحة' },
+          external_quality: { title: 'الجودة الخارجية', hint: 'إجمالي ملاحظات الجودة الخارجية المفتوحة' }
+        }
       },
       detail: {
         title: 'تفاصيل المهمة',
@@ -1234,7 +1242,8 @@ export const translations = {
         paint: 'الدهان',
         assembly: 'التجميع',
         externalRepair: 'الإصلاح الخارجي',
-        dm: 'DM'
+        dm: 'DM',
+        internalQuality: 'الجودة الداخلية'
       },
       dmMissing: 'أضف وحدة باسم DM من الإعدادات ← الإدارات عشان يظهر العاملون تحتها.',
       engineeringTabs: 'وحدات الهندسية',
@@ -4372,7 +4381,7 @@ export const translations = {
         summary: '{completed} completed · {cancelled} cancelled'
       },
       fixedRoutes: {
-        hint: 'Assign a fixed employee per event — a mission is created automatically on registration.',
+        hint: 'Assign a fixed employee per event. They see the total on My tasks instead of a mission per record.',
         hint2: 'The mission is linked to the source (shortage / scratch / damaged / quality); either side can open the other.',
         readOnly: 'View only — you need mission assign permission to edit fixed routes.',
         saved: 'Fixed route saved.',
@@ -4389,11 +4398,11 @@ export const translations = {
           external_quality: 'External quality note'
         },
         eventHints: {
-          missing_part_vehicle: 'When a shortage is reported for a vehicle',
-          scratch: 'When a new scratch is added',
-          damaged_part: 'When a damaged part is registered',
-          internal_quality: 'When an internal quality issue is registered',
-          external_quality: 'When an external quality note is registered'
+          missing_part_vehicle: 'Not a mission per vehicle. The assignee sees the open shortage-vehicle total on My tasks.',
+          scratch: 'Not a mission per scratch. The assignee sees the open scratch total on My tasks.',
+          damaged_part: 'Not a mission per part. The assignee sees the damaged-part total on My tasks.',
+          internal_quality: 'Not a mission per issue. The assignee sees the open internal-quality total on My tasks.',
+          external_quality: 'Not a mission per note. The assignee sees the open external-quality total on My tasks.'
         },
         linkedCount: '{count} linked mission(s)'
       },
@@ -4403,7 +4412,15 @@ export const translations = {
         empty: 'No tasks assigned to you.',
         noEmployeeLink: 'Your account is not linked to an employee.',
         noEmployeeHint: 'Ask an administrator to link your user account to an employee record.',
-        rowHint: 'Click a row to view details'
+        rowHint: 'Click a row to view details',
+        shortageWatchOpen: 'Open the log',
+        watches: {
+          missing_part_vehicle: { title: 'Vehicle shortages', hint: 'Open shortage vehicles assigned to you' },
+          scratch: { title: 'Scratches', hint: 'Open scratches assigned to you' },
+          damaged_part: { title: 'Damaged parts', hint: 'Recorded damaged parts' },
+          internal_quality: { title: 'Internal quality', hint: 'Open internal quality issues' },
+          external_quality: { title: 'External quality', hint: 'Open external quality notes' }
+        }
       },
       detail: {
         title: 'Mission details',
@@ -5401,7 +5418,8 @@ export const translations = {
         paint: 'Paint',
         assembly: 'Assembly',
         externalRepair: 'External repair',
-        dm: 'DM'
+        dm: 'DM',
+        internalQuality: 'Internal quality'
       },
       dmMissing: 'Add an org unit named DM from Settings → Administrations so its workers show here.',
       engineeringTabs: 'Engineering modules',

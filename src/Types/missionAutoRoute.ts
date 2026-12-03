@@ -8,6 +8,11 @@ export const MISSION_AUTO_ROUTE_EVENTS = [
 
 export type MissionAutoRouteEvent = (typeof MISSION_AUTO_ROUTE_EVENTS)[number]
 
+/** المسارات الثابتة بقت إجمالي في «مهامي»، مش مهمة لكل تسجيل. */
+export function isFixedRouteSummaryEvent(event: string | null | undefined): boolean {
+  return MISSION_AUTO_ROUTE_EVENTS.includes(event as MissionAutoRouteEvent)
+}
+
 export type MissionAutoRoute = {
   eventType: MissionAutoRouteEvent
   assigneeEmployeeId: string | null

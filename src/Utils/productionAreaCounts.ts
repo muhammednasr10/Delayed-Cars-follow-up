@@ -14,6 +14,7 @@ export const PRODUCTION_AREA_ORG_NAME_CANDIDATES: Record<ProductionArea, readonl
   paint: ['الدهان'],
   assembly: ['التجميع'],
   dm: ['DM', 'Dm', 'dm'],
+  internalQuality: [],
   externalRepair: [
     'الإصلاح النهائي',
     'الإصلاح النهائى',
@@ -38,6 +39,7 @@ export function isDmOrgName(name: string): boolean {
 const EXTERNAL_REPAIR_CANONICAL_NAME = 'الإصلاح الخارجي'
 
 export function productionAreaOrgUnitId(units: FactoryOrgUnit[], area: ProductionArea): string | null {
+  if (area === 'internalQuality') return null
   if (area === 'dm') return dmOrgUnit(units)?.id ?? null
   for (const name of PRODUCTION_AREA_ORG_NAME_CANDIDATES[area]) {
     const id = findOrgUnitIdByPath(units, ['الإنتاج', name])

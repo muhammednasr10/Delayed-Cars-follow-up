@@ -24,7 +24,7 @@ export function useOpenMissionSource(onCloseDetail: () => void) {
       if (row.sourceInternalQualityId) {
         nav.navigate({
           department: 'production',
-          productionArea: 'assembly',
+          productionArea: 'internalQuality',
           productionPage: 'internalQuality',
           showProfile: false,
           showGlobalHome: false,
@@ -36,7 +36,7 @@ export function useOpenMissionSource(onCloseDetail: () => void) {
       if (row.sourceDamagedPartId) {
         nav.navigate({
           department: 'production',
-          productionArea: 'assembly',
+          productionArea: 'dm',
           productionPage: 'damagedParts',
           showProfile: false,
           showGlobalHome: false,

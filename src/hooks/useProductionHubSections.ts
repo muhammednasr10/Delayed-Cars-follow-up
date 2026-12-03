@@ -8,7 +8,6 @@ import {
   LogIn,
   LogOut,
   MessageSquareText,
-  PackageX,
   ScanLine,
   Settings as SettingsIcon,
   Users,
@@ -206,15 +205,6 @@ export function useProductionHubSections(refreshKey = 0) {
         tone: 'text-blue-300 bg-blue-500/15',
         accent: 'blue' as const,
         onClick: () => go({ productionArea: 'assembly', productionPage: 'training', trainingTab: 'org' })
-      },
-      showHomeCard('production_home__damaged') && {
-        key: 'damagedParts',
-        title: t('modules.damagedParts'),
-        description: t('modules.damagedPartsDesc'),
-        icon: PackageX,
-        tone: 'text-orange-300 bg-orange-500/15',
-        accent: 'orange' as const,
-        onClick: () => go({ productionArea: 'assembly', productionPage: 'damagedParts' })
       },
       showHomeCard('production_home__missions') && {
         key: 'missions',

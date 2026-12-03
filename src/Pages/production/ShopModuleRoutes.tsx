@@ -14,7 +14,6 @@ import { MissionsPage } from './MissionsPage'
 import { RequestsPage } from './RequestsPage'
 import { ScratchesPage } from './ScratchesPage'
 import { EquipmentPage } from './EquipmentPage'
-import { InternalQualityPage } from './InternalQualityPage'
 import { FeedbackPage } from './FeedbackPage'
 
 type Props = {
@@ -46,7 +45,11 @@ export function ShopModuleRoutes({ workforceOrgUnitId = null, workforceLabel }: 
   if (page === 'training' && (navLoading || canViewPage(pagePermForProduction('training')))) {
     return <TrainingMatrixPage workforceOrgUnitId={workforceOrgUnitId} workforceLabel={workforceLabel} />
   }
-  if (page === 'damagedParts' && (navLoading || canViewPage(pagePermForProduction('damagedParts')))) {
+  if (
+    page === 'damagedParts' &&
+    nav.productionArea === 'dm' &&
+    (navLoading || canViewPage(pagePermForProduction('damagedParts')))
+  ) {
     return <DamagedPartsPage />
   }
   if (page === 'missions' && (navLoading || canViewPage(pagePermForProduction('missions')))) {
@@ -60,9 +63,6 @@ export function ShopModuleRoutes({ workforceOrgUnitId = null, workforceLabel }: 
   }
   if (page === 'equipment' && (navLoading || canViewPage(pagePermForProduction('equipment')))) {
     return <EquipmentPage />
-  }
-  if (page === 'internalQuality' && (navLoading || canViewPage(pagePermForProduction('internalQuality')))) {
-    return <InternalQualityPage />
   }
   if (page === 'feedback' && (navLoading || canViewPage(pagePermForProduction('feedback')))) {
     return <FeedbackPage />

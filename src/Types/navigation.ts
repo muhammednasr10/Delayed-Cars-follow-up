@@ -16,13 +16,32 @@ export type ProductionPage =
   | 'workerProfile'
   | 'settings'
 
+/** المهمات والطلبات والمقترحات: أيقونات ثابتة في الهيدر، مش تبويبات فرعية. */
+export const HEADER_SHOP_SHORTCUTS = ['missions', 'requests', 'feedback'] as const
+
+export type HeaderShopShortcut = (typeof HEADER_SHOP_SHORTCUTS)[number]
+
+export function isHeaderShopShortcut(page: string): page is HeaderShopShortcut {
+  return (HEADER_SHOP_SHORTCUTS as readonly string[]).includes(page)
+}
+
+/** وحدات مش ظاهرة تحت تبويب DM. */
+export const DM_HIDDEN_PRODUCTION_PAGES = ['missing', 'vehicles', 'scratches', 'internalQuality'] as const
+
+export function isDmHiddenProductionPage(page: ProductionPage): boolean {
+  return (DM_HIDDEN_PRODUCTION_PAGES as readonly string[]).includes(page)
+}
+
 export const WORKER_PROFILE_TAB_ORDER = ['data', 'station', 'equipment', 'attendance', 'errors'] as const
 
 export type WorkerProfileTab = (typeof WORKER_PROFILE_TAB_ORDER)[number]
 
-export const PRODUCTION_AREA_ORDER = ['body', 'paint', 'assembly', 'externalRepair', 'dm'] as const
+export const PRODUCTION_AREA_ORDER = ['body', 'paint', 'assembly', 'externalRepair', 'dm', 'internalQuality'] as const
 
 export type ProductionArea = (typeof PRODUCTION_AREA_ORDER)[number]
+
+/** أقسام الخط اللي ليها حضور ونواقص. الجودة الداخلية صفحة جنب DM، مش قسم خط. */
+export const LINE_SHOP_AREAS = ['body', 'paint', 'assembly', 'externalRepair', 'dm'] as const
 
 export type LineScope = ProductionArea | 'all'
 

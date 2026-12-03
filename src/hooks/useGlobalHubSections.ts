@@ -8,7 +8,6 @@ import {
   LogIn,
   LogOut,
   MessageSquareText,
-  PackageX,
   Route,
   ScanLine,
   Users,
@@ -34,12 +33,6 @@ import { useLang } from '../i18n/LanguageContext'
 import { isProductivityRecorder } from '../Utils/assemblyAreas'
 import { homeProductivityCardVisible } from '../config/pageTabAccess'
 import { buildAttendanceHubStats } from '../Utils/attendanceHubStats'
-
-function formatCost(value: number | null, loading: boolean): string {
-  if (loading) return '…'
-  if (value == null) return '—'
-  return value.toLocaleString('en-US', { maximumFractionDigits: 0 })
-}
 
 function formatEfficiencyPct(value: number | null, loading: boolean): string {
   if (loading) return '…'
@@ -79,13 +72,7 @@ export function useGlobalHubSections(refreshKey = 0) {
     statusCounts,
     loading: attendanceLoading
   } = useTodayAttendanceEfficiency(refreshKey)
-  const {
-    ordersCount,
-    damagedQty,
-    damagedCost,
-    scratchesCount,
-    loading: monthStatsLoading
-  } = useHomeCardMonthStats(refreshKey)
+  const { ordersCount, scratchesCount, loading: monthStatsLoading } = useHomeCardMonthStats(refreshKey)
   const planHubStats = useProductionPlanHubStats(refreshKey)
 
   const canManageStops = hasRole('admin', 'production')
@@ -232,19 +219,6 @@ export function useGlobalHubSections(refreshKey = 0) {
           { label: t('home.missingArchiveVehicles'), value: countsLoading ? '…' : String(archiveVehicles) }
         ],
         footerAction: canReport ? { label: t('home.reportMissing'), onClick: () => setReportOpen(true) } : undefined
-      },
-      showHomeCard('production_home__damaged') && {
-        key: 'damagedParts',
-        title: t('modules.damagedParts'),
-        description: t('modules.damagedPartsDesc'),
-        icon: PackageX,
-        tone: 'text-orange-300 bg-orange-500/15',
-        accent: 'orange' as const,
-        onClick: () => go({ department: 'production', productionArea: 'assembly', productionPage: 'damagedParts' }),
-        stats: [
-          { label: t('home.damagedQtyMonth'), value: monthStatsLoading ? '…' : String(damagedQty) },
-          { label: t('home.damagedCostMonth'), value: formatCost(damagedCost, monthStatsLoading) }
-        ]
       },
       showHomeCard('production_home__scratches') && {
         key: 'scratches',

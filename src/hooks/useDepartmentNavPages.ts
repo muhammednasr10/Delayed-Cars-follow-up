@@ -9,7 +9,6 @@ import {
   Car,
   ClipboardList,
   Factory,
-  FileText,
   Home,
   List,
   MessageSquare,
@@ -41,7 +40,10 @@ import {
   PRODUCTION_AREA_ORDER,
   BOM_TAB_ORDER,
   bomTabPermissionKey,
-  type DepartmentId
+  isDmHiddenProductionPage,
+  isHeaderShopShortcut,
+  type DepartmentId,
+  type ProductionPage
 } from '../Types/navigation'
 import { getFactoryOrgUnits } from '../services/factoryOrgService'
 import {
@@ -127,25 +129,28 @@ export function useDepartmentNavPages() {
       paint: Wrench,
       assembly: Car,
       externalRepair: Truck,
-      dm: Boxes
+      dm: Boxes,
+      internalQuality: BadgeCheck
     }
     const areas = PRODUCTION_AREA_ORDER.map(key => ({
       key,
       label: t(`departments.productionArea.${key}`),
       icon: icons[key],
-      visible: true,
+      visible: key === 'internalQuality' ? navLoading || canViewPage(pagePermForProduction('internalQuality')) : true,
       onNavigate: () =>
         navTo({
           department: 'production',
           productionArea: key,
-          ...(key === 'assembly' ||
-          key === 'body' ||
-          key === 'paint' ||
-          key === 'externalRepair' ||
-          key === 'dm' ||
-          nav.productionPage === 'overview'
-            ? {
-                productionPage: 'home' as const,
+          ...(key === 'internalQuality'
+            ? { productionPage: 'internalQuality' as const, externalRepairSectionId: null }
+            : key === 'assembly' ||
+                key === 'body' ||
+                key === 'paint' ||
+                key === 'externalRepair' ||
+                key === 'dm' ||
+                nav.productionPage === 'overview'
+              ? {
+                  productionPage: 'home' as const,
                 ...(key === 'externalRepair'
                   ? {
                       externalRepairSectionId: (() => {
@@ -286,27 +291,17 @@ export function useDepartmentNavPages() {
             }))
             .filter(c => c.visible !== false)
         },
-        {
-          key: 'damagedParts',
-          label: t('nav.damagedParts'),
-          icon: Package,
-          visible: navLoading || canViewPage(pagePermForProduction('damagedParts')),
-          onNavigate: () => go({ productionPage: 'damagedParts' })
-        },
-        {
-          key: 'missions',
-          label: t('nav.missions'),
-          icon: ClipboardList,
-          visible: navLoading || canViewPage(pagePermForProduction('missions')),
-          onNavigate: () => go({ productionPage: 'missions' })
-        },
-        {
-          key: 'requests',
-          label: t('nav.requests'),
-          icon: FileText,
-          visible: navLoading || canViewPage(pagePermForProduction('requests')),
-          onNavigate: () => go({ productionPage: 'requests' })
-        },
+        ...(area === 'dm'
+          ? [
+              {
+                key: 'damagedParts',
+                label: t('nav.damagedParts'),
+                icon: Package,
+                visible: navLoading || canViewPage(pagePermForProduction('damagedParts')),
+                onNavigate: () => go({ productionPage: 'damagedParts' })
+              }
+            ]
+          : []),
         {
           key: 'scratches',
           label: t('nav.scratches'),
@@ -320,22 +315,8 @@ export function useDepartmentNavPages() {
           icon: Wrench,
           visible: navLoading || canViewPage(pagePermForProduction('equipment')),
           onNavigate: () => go({ productionPage: 'equipment' })
-        },
-        {
-          key: 'internalQuality',
-          label: t('nav.internalQuality'),
-          icon: BadgeCheck,
-          visible: navLoading || canViewPage(pagePermForProduction('internalQuality')),
-          onNavigate: () => go({ productionPage: 'internalQuality' })
-        },
-        {
-          key: 'feedback',
-          label: t('nav.feedback'),
-          icon: MessageSquare,
-          visible: navLoading || canViewPage(pagePermForProduction('feedback')),
-          onNavigate: () => go({ productionPage: 'feedback' })
         }
-      ]
+      ].filter(page => !isHeaderShopShortcut(page.key))
     },
     [canViewPage, canViewTab, nav.externalRepairSectionId, navLoading, navTo, recorder, t, tabVisible]
   )
@@ -345,7 +326,10 @@ export function useDepartmentNavPages() {
     () => buildShopModulePages('externalRepair'),
     [buildShopModulePages]
   )
-  const dmPages = useMemo(() => buildShopModulePages('dm'), [buildShopModulePages])
+  const dmPages = useMemo(
+    () => buildShopModulePages('dm').filter(page => !isDmHiddenProductionPage(page.key as ProductionPage)),
+    [buildShopModulePages]
+  )
 
   const externalRepairDepartmentSelected = useMemo(() => {
     const id = nav.externalRepairSectionId

@@ -102,19 +102,21 @@ export function AppSidebar() {
   const productionAreaPages: SidebarPage[] = PRODUCTION_AREA_ORDER.map(key => ({
     key,
     label: t(`departments.productionArea.${key}`),
-    visible: true,
+    visible: key === 'internalQuality' ? navLoading || canViewPage(pagePermForProduction('internalQuality')) : true,
     onNavigate: () =>
       sidebarNav({
         department: 'production',
         productionArea: key,
-        ...(key === 'assembly' ||
-        key === 'body' ||
-        key === 'paint' ||
-        key === 'externalRepair' ||
-        key === 'dm' ||
-        nav.productionPage === 'overview'
-          ? {
-              productionPage: 'home',
+        ...(key === 'internalQuality'
+          ? { productionPage: 'internalQuality' as const, externalRepairSectionId: null }
+          : key === 'assembly' ||
+              key === 'body' ||
+              key === 'paint' ||
+              key === 'externalRepair' ||
+              key === 'dm' ||
+              nav.productionPage === 'overview'
+            ? {
+                productionPage: 'home' as const,
               ...(key === 'externalRepair'
                 ? {
                     externalRepairSectionId:
@@ -193,19 +195,6 @@ export function AppSidebar() {
       }))
     },
     {
-      key: 'damagedParts',
-      label: t('nav.damagedParts'),
-      visible: navLoading || canViewPage(pagePermForProduction('damagedParts')),
-      onNavigate: () =>
-        sidebarNav({ department: 'production', productionArea: 'assembly', productionPage: 'damagedParts' })
-    },
-    {
-      key: 'missions',
-      label: t('nav.missions'),
-      visible: navLoading || canViewPage(pagePermForProduction('missions')),
-      onNavigate: () => sidebarNav({ department: 'production', productionArea: 'assembly', productionPage: 'missions' })
-    },
-    {
       key: 'scratches',
       label: t('nav.scratches'),
       visible: navLoading || canViewPage(pagePermForProduction('scratches')),
@@ -218,19 +207,6 @@ export function AppSidebar() {
       visible: navLoading || canViewPage(pagePermForProduction('equipment')),
       onNavigate: () =>
         sidebarNav({ department: 'production', productionArea: 'assembly', productionPage: 'equipment' })
-    },
-    {
-      key: 'internalQuality',
-      label: t('nav.internalQuality'),
-      visible: navLoading || canViewPage(pagePermForProduction('internalQuality')),
-      onNavigate: () =>
-        sidebarNav({ department: 'production', productionArea: 'assembly', productionPage: 'internalQuality' })
-    },
-    {
-      key: 'feedback',
-      label: t('nav.feedback'),
-      visible: navLoading || canViewPage(pagePermForProduction('feedback')),
-      onNavigate: () => sidebarNav({ department: 'production', productionArea: 'assembly', productionPage: 'feedback' })
     }
   ]
 

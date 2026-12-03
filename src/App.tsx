@@ -10,6 +10,7 @@ import { VehiclesProvider } from './Context/VehiclesContext'
 import { LanguageProvider, useLang } from './i18n/LanguageContext'
 import { AppSidebar } from './Components/AppSidebar'
 import { DepartmentTopBar } from './Components/layout/DepartmentTopBar'
+import { HeaderShopShortcuts } from './Components/layout/HeaderShopShortcuts'
 import { HeaderNotificationsBell } from './Components/layout/HeaderNotificationsBell'
 import { NotificationInboxProvider } from './Context/NotificationInboxProvider'
 import { PushOpenListener } from './Components/layout/notifications/PushOpenListener'
@@ -22,6 +23,7 @@ import { useCanAccessSettings } from './hooks/useCanAccessSettings'
 import { useCanViewPage } from './hooks/useCanViewPage'
 import { productivityNavVisible } from './config/pageTabAccess'
 import { isProductivityRecorder } from './Utils/assemblyAreas'
+import { isHeaderShopShortcut } from './Types/navigation'
 import {
   pagePermForEngineering,
   pagePermForPlanning,
@@ -58,9 +60,6 @@ const LineBalancingPage = lazy(() =>
 const SopPage = lazy(() => import('./Pages/engineering/SopPage').then(m => ({ default: m.SopPage })))
 const ProductivityPage = lazy(() =>
   import('./Pages/production/ProductivityPage').then(m => ({ default: m.ProductivityPage }))
-)
-const DamagedPartsPage = lazy(() =>
-  import('./Pages/production/DamagedPartsPage').then(m => ({ default: m.DamagedPartsPage }))
 )
 const MissionsPage = lazy(() => import('./Pages/production/MissionsPage').then(m => ({ default: m.MissionsPage })))
 const RequestsPage = lazy(() => import('./Pages/production/RequestsPage').then(m => ({ default: m.RequestsPage })))
@@ -111,6 +110,15 @@ function Shell() {
       nav.setProductionPage('home')
     }
   }, [canAccessSettings, nav.productionPage, nav.setProductionPage])
+
+  useEffect(() => {
+    if (nav.productionPage === 'damagedParts' && nav.productionArea !== 'dm') {
+      nav.navigate({ productionArea: 'dm', productionPage: 'damagedParts' })
+    }
+    if (nav.productionPage === 'internalQuality' && nav.productionArea !== 'internalQuality') {
+      nav.navigate({ productionArea: 'internalQuality', productionPage: 'internalQuality' })
+    }
+  }, [nav.productionArea, nav.productionPage, nav.navigate])
 
   useEffect(() => {
     if (nav.department === 'engineering' && nav.engineeringPage === 'stations') {
@@ -209,7 +217,9 @@ function Shell() {
               </button>
             </div>
 
-            <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2">
+            <div className="flex w-full min-w-0 flex-col items-end gap-1.5 sm:w-auto sm:flex-row sm:items-center sm:gap-2">
+              <HeaderShopShortcuts />
+              <div className="flex max-w-full flex-wrap items-center justify-end gap-1 sm:gap-2">
               {canAccessSettings && (
                 <button
                   type="button"
@@ -255,6 +265,7 @@ function Shell() {
               >
                 <LogOut className="h-5 w-5" />
               </button>
+              </div>
             </div>
           </header>
 
@@ -336,34 +347,67 @@ function Shell() {
                   <ProductionOverviewPage />
                 </LazyPage>
               )}
-              {nav.productionArea === 'body' && (
+              {isHeaderShopShortcut(nav.productionPage) && (
+                <>
+                  {nav.productionPage === 'missions' &&
+                    (navLoading || canViewPage(pagePermForProduction('missions'))) && (
+                      <LazyPage>
+                        <MissionsPage />
+                      </LazyPage>
+                    )}
+                  {nav.productionPage === 'requests' &&
+                    (navLoading || canViewPage(pagePermForProduction('requests'))) && (
+                      <LazyPage>
+                        <RequestsPage />
+                      </LazyPage>
+                    )}
+                  {nav.productionPage === 'feedback' &&
+                    (navLoading || canViewPage(pagePermForProduction('feedback'))) && (
+                      <LazyPage>
+                        <FeedbackPage />
+                      </LazyPage>
+                    )}
+                </>
+              )}
+              {!isHeaderShopShortcut(nav.productionPage) && nav.productionArea === 'body' && (
                 <LazyPage>
                   <LineShopRoutes area="body" />
                 </LazyPage>
               )}
-              {nav.productionArea === 'paint' && (
+              {!isHeaderShopShortcut(nav.productionPage) && nav.productionArea === 'paint' && (
                 <LazyPage>
                   <LineShopRoutes area="paint" />
                 </LazyPage>
               )}
-              {nav.productionArea === 'externalRepair' && nav.productionPage !== 'overview' && nav.productionPage !== 'settings' && (
+              {!isHeaderShopShortcut(nav.productionPage) && nav.productionArea === 'externalRepair' && nav.productionPage !== 'overview' && nav.productionPage !== 'settings' && (
                 <LazyPage>
                   <ExternalRepairPage />
                 </LazyPage>
               )}
-              {nav.productionArea === 'dm' && nav.productionPage !== 'overview' && nav.productionPage !== 'settings' && (
+              {!isHeaderShopShortcut(nav.productionPage) && nav.productionArea === 'dm' && nav.productionPage !== 'overview' && nav.productionPage !== 'settings' && (
                 <LazyPage>
                   <DmAreaPage />
                 </LazyPage>
               )}
-              {nav.productionPage !== 'overview' &&
+              {!isHeaderShopShortcut(nav.productionPage) &&
+                nav.productionArea === 'internalQuality' &&
+                nav.productionPage !== 'overview' &&
+                nav.productionPage !== 'settings' &&
+                (navLoading || canViewPage(pagePermForProduction('internalQuality'))) && (
+                  <LazyPage>
+                    <InternalQualityPage />
+                  </LazyPage>
+                )}
+              {!isHeaderShopShortcut(nav.productionPage) &&
+                nav.productionPage !== 'overview' &&
                 nav.productionArea !== 'assembly' &&
                 nav.productionArea !== 'body' &&
                 nav.productionArea !== 'paint' &&
                 nav.productionArea !== 'externalRepair' &&
                 nav.productionArea !== 'dm' &&
+                nav.productionArea !== 'internalQuality' &&
                 nav.productionPage !== 'settings' && <ProductionAreaPlaceholderPage area={nav.productionArea} />}
-              {nav.productionPage !== 'overview' && nav.productionArea === 'assembly' && (
+              {!isHeaderShopShortcut(nav.productionPage) && nav.productionPage !== 'overview' && nav.productionArea === 'assembly' && (
                 <>
                   {nav.productionPage === 'home' && (navLoading || canViewPage(pagePermForProduction('home'))) && (
                     <LazyPage>
@@ -393,24 +437,6 @@ function Shell() {
                         <TrainingMatrixPage />
                       </LazyPage>
                     )}
-                  {nav.productionPage === 'damagedParts' &&
-                    (navLoading || canViewPage(pagePermForProduction('damagedParts'))) && (
-                      <LazyPage>
-                        <DamagedPartsPage />
-                      </LazyPage>
-                    )}
-                  {nav.productionPage === 'missions' &&
-                    (navLoading || canViewPage(pagePermForProduction('missions'))) && (
-                      <LazyPage>
-                        <MissionsPage />
-                      </LazyPage>
-                    )}
-                  {nav.productionPage === 'requests' &&
-                    (navLoading || canViewPage(pagePermForProduction('requests'))) && (
-                      <LazyPage>
-                        <RequestsPage />
-                      </LazyPage>
-                    )}
                   {nav.productionPage === 'scratches' &&
                     (navLoading || canViewPage(pagePermForProduction('scratches'))) && (
                       <LazyPage>
@@ -421,18 +447,6 @@ function Shell() {
                     (navLoading || canViewPage(pagePermForProduction('equipment'))) && (
                       <LazyPage>
                         <EquipmentPage />
-                      </LazyPage>
-                    )}
-                  {nav.productionPage === 'internalQuality' &&
-                    (navLoading || canViewPage(pagePermForProduction('internalQuality'))) && (
-                      <LazyPage>
-                        <InternalQualityPage />
-                      </LazyPage>
-                    )}
-                  {nav.productionPage === 'feedback' &&
-                    (navLoading || canViewPage(pagePermForProduction('feedback'))) && (
-                      <LazyPage>
-                        <FeedbackPage />
                       </LazyPage>
                     )}
                 </>

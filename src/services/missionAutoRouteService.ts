@@ -83,38 +83,10 @@ export async function saveMissionAutoRoute(input: MissionAutoRouteInput): Promis
   if (error) throw new Error(error.message)
 }
 
-/** Creates a fixed-route mission when a rule is configured. Never throws — source saves must not fail. */
+/** المسارات الثابتة لم تعد تنشئ مهمة لكل تسجيل. الإجمالي يظهر في «مهامي». */
 export async function tryCreateAutoRoutedMission(
   input: CreateAutoRoutedMissionInput
 ): Promise<string | null> {
-  try {
-    const { data, error } = await requireClient().rpc('create_auto_routed_mission', {
-      p_event_type: input.eventType,
-      p_title: input.title,
-      p_description: input.description ?? null,
-      p_source_vehicle_id: input.sourceVehicleId ?? null,
-      p_source_missing_part_id: input.sourceMissingPartId ?? null,
-      p_source_scratch_id: input.sourceScratchId ?? null,
-      p_source_damaged_part_id: input.sourceDamagedPartId ?? null,
-      p_source_internal_quality_id: input.sourceInternalQualityId ?? null,
-      p_source_quality_note_id: input.sourceQualityNoteId ?? null,
-      p_source_vin: input.sourceVin ?? null,
-      p_source_model_name: input.sourceModelName ?? null
-    })
-    if (error) {
-      const m = error.message.toLowerCase()
-      // Soft-miss only when the RPC is not installed yet — do not swallow other failures.
-      const missingFn =
-        error.code === 'PGRST202' ||
-        error.code === '42883' ||
-        ((m.includes('schema cache') || m.includes('could not find the function') || m.includes('does not exist')) &&
-          m.includes('create_auto_routed_mission'))
-      if (!missingFn) console.warn('tryCreateAutoRoutedMission', error.message)
-      return null
-    }
-    return (data as string | null) ?? null
-  } catch (e) {
-    console.warn('tryCreateAutoRoutedMission', e)
-    return null
-  }
+  void input
+  return null
 }

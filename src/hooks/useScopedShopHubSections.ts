@@ -196,7 +196,7 @@ export function useScopedShopHubSections(orgUnitId: string | null, refreshKey = 
       onClick: () => stay({ productionPage: 'training', trainingTab: 'attendance', attendanceSubTab: 'today' }),
       stats: attendanceStats
     },
-    showHomeCard('production_home__missing') && moduleAllowed('missing_parts') && {
+    area !== 'dm' && showHomeCard('production_home__missing') && moduleAllowed('missing_parts') && {
       key: 'missing',
       title: t('modules.missingParts'),
       description: t('modules.missingPartsDesc'),
@@ -216,7 +216,7 @@ export function useScopedShopHubSections(orgUnitId: string | null, refreshKey = 
       ],
       footerAction: canReport ? { label: t('home.reportMissing'), onClick: () => setReportOpen(true) } : undefined
     },
-    showHomeCard('production_home__entry') && moduleAllowed('production') && {
+    area !== 'dm' && showHomeCard('production_home__entry') && moduleAllowed('production') && {
       key: 'entryProductivity',
       title: t('home.entryProductivityShort'),
       description: t('home.entryProductivityCardDesc'),
@@ -230,7 +230,7 @@ export function useScopedShopHubSections(orgUnitId: string | null, refreshKey = 
         { label: t('home.productivityEfficiencyShort'), value: formatEfficiencyPct(entryEfficiency, productivityLoading) }
       ]
     },
-    showHomeCard('production_home__exit') && moduleAllowed('production') && {
+    area !== 'dm' && showHomeCard('production_home__exit') && moduleAllowed('production') && {
       key: 'exitProductivity',
       title: t('home.exitProductivityShort'),
       description: t('home.exitProductivityCardDesc'),
@@ -244,7 +244,7 @@ export function useScopedShopHubSections(orgUnitId: string | null, refreshKey = 
         { label: t('home.productivityEfficiencyShort'), value: formatEfficiencyPct(exitEfficiency, productivityLoading) }
       ]
     },
-    showHomeCard('production_home__stops') && moduleAllowed('production') && {
+    area !== 'dm' && showHomeCard('production_home__stops') && moduleAllowed('production') && {
       key: 'stops',
       title: t('productivity.tabs.stops'),
       description: t('productivity.stops.subtitle'),

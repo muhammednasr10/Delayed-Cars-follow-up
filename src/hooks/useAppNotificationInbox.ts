@@ -5,7 +5,7 @@ import { fetchAppNotificationCounts, type AppNotificationCounts } from '../servi
 import { listAppNotifications, markAppNotificationsRead } from '../services/appNotificationService'
 import { useInboxRefreshSignals } from './inboxRefresh'
 
-const EMPTY_COUNTS: AppNotificationCounts = { pendingMissions: 0, pendingRequests: 0 }
+const EMPTY_COUNTS: AppNotificationCounts = { pendingMissions: 0, pendingRequests: 0, myRequests: 0 }
 
 export function useAppNotificationInbox() {
   const { profile } = useAuth()
@@ -52,6 +52,12 @@ export function useAppNotificationInbox() {
     counts: {
       pendingMissions: visibleMissions,
       pendingRequests: visibleRequests
+    },
+    /** أرقام أيقونات الهيدر: مهامي المفتوحة، وطلباتي. المقترحات لسه من غير سجلات. */
+    shortcutCounts: {
+      missions: counts.pendingMissions,
+      requests: counts.myRequests,
+      feedback: 0
     },
     unreadEvents,
     total,

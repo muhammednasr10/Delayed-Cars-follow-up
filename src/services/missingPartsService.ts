@@ -729,51 +729,6 @@ export async function reportMissingPartsBatch(
           ).data ?? []
         ).map((v: { id: string }) => v.id)
 
-  // Auto-route is also created server-side in report_missing_parts_batch; this is a fallback.
-  if (resolvedIds.length > 0) {
-    try {
-      const { tryCreateAutoRoutedMission } = await import('./missionAutoRouteService')
-      const { missingPartVehicleMissionTitle } = await import('../Utils/missionAutoRouteTitles')
-      let vehicleMeta: { id: string; vin: string; modelName?: string | null }[] = []
-      {
-        const withModel = await requireClient()
-          .from('vehicles')
-          .select('id, vin, model:vehicle_models!vehicles_model_id_fkey(name)')
-          .in('id', resolvedIds)
-        if (!withModel.error && withModel.data) {
-          vehicleMeta = (withModel.data as {
-            id: string
-            vin: string
-            model?: { name: string } | { name: string }[] | null
-          }[]).map(v => {
-            const modelRel = v.model
-            const modelName = Array.isArray(modelRel) ? modelRel[0]?.name : modelRel?.name
-            return { id: v.id, vin: v.vin, modelName: modelName ?? null }
-          })
-        } else {
-          const plain = await requireClient().from('vehicles').select('id, vin').in('id', resolvedIds)
-          vehicleMeta = ((plain.data ?? []) as { id: string; vin: string }[]).map(v => ({
-            id: v.id,
-            vin: v.vin,
-            modelName: null
-          }))
-        }
-      }
-      for (const v of vehicleMeta) {
-        await tryCreateAutoRoutedMission({
-          eventType: 'missing_part_vehicle',
-          title: missingPartVehicleMissionTitle(v.vin, v.modelName),
-          description: noteBody,
-          sourceVehicleId: v.id,
-          sourceVin: v.vin,
-          sourceModelName: v.modelName ?? null
-        })
-      }
-    } catch (e) {
-      console.warn('auto-routed mission after shortage report', e)
-    }
-  }
-
   try {
     if (resolvedIds.length > 0) {
       await logVehicleActivityNotes(
@@ -792,4 +747,23 @@ export async function reportMissingPartsBatch(
     vehicle_ids: vehicleIds,
     report_group_id: row.report_group_id ?? null
   }
+}
+
+/** سيارات ما زال عليها نقص مفتوح، من غير المغلقة أو الملغاة. */
+export async function countOpenShortageVehicles(): Promise<number> {
+  const db = requireClient()
+  const rpc = await db.rpc('count_open_shortage_vehicles')
+  if (!rpc.error && typeof rpc.data === 'number') return rpc.data
+
+  const { data, error } = await db
+    .from('v_missing_parts_detail')
+    .select('vehicle_id')
+    .is('shortage_resolved_at', null)
+  if (error) throw new Error(error.message)
+  const ids = new Set(
+    ((data ?? []) as { vehicle_id: string | null }[])
+      .map(row => row.vehicle_id)
+      .filter((id): id is string => Boolean(id))
+  )
+  return ids.size
 }

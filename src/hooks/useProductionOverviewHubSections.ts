@@ -6,7 +6,7 @@ import { homeProductivityCardVisible } from '../config/pageTabAccess'
 import { isProductivityRecorder } from '../Utils/assemblyAreas'
 import { useLang } from '../i18n/LanguageContext'
 import type { ProductionArea } from '../Types/navigation'
-import { PRODUCTION_AREA_ORDER } from '../Types/navigation'
+import { LINE_SHOP_AREAS } from '../Types/navigation'
 import { useCanViewPage } from './useCanViewPage'
 import { useProductionAreaCounts } from './useProductionAreaCounts'
 import { useProductivityMonthCounts } from './useProductivityMonthCounts'
@@ -43,7 +43,7 @@ export function useProductionOverviewHubSections(refreshKey = 0) {
   const showHomeCard = (card: Parameters<typeof canViewPage>[0], _moduleOk = true) =>
     loading || loadError || homeProductivityCardVisible(card, canViewPage(card), recorder)
 
-  const attendanceStats = PRODUCTION_AREA_ORDER.map(area => {
+  const attendanceStats = LINE_SHOP_AREAS.map(area => {
     const count = attendance?.[area]
     let value = '…'
     if (!areaLoading) {
@@ -52,7 +52,7 @@ export function useProductionOverviewHubSections(refreshKey = 0) {
     return { label: areaLabels(t, area), value }
   })
 
-  const missingStats = PRODUCTION_AREA_ORDER.map(area => {
+  const missingStats = LINE_SHOP_AREAS.map(area => {
     const count = openShortages?.[area]
     let value = '…'
     if (!areaLoading) value = count == null ? '—' : String(count)
@@ -85,7 +85,7 @@ export function useProductionOverviewHubSections(refreshKey = 0) {
       icon: LogIn,
       tone: 'text-emerald-300 bg-emerald-500/15',
       accent: 'emerald' as const,
-      stats: PRODUCTION_AREA_ORDER.map(area => ({
+      stats: LINE_SHOP_AREAS.map(area => ({
         label: areaLabels(t, area),
         value: recordedAreaValue(area, bodyLine.loading || paintLine.loading || assemblyLine.loading, {
           body: String(bodyLine.entryVehicles),
@@ -101,7 +101,7 @@ export function useProductionOverviewHubSections(refreshKey = 0) {
       icon: LogOut,
       tone: 'text-cyan-300 bg-cyan-500/15',
       accent: 'cyan' as const,
-      stats: PRODUCTION_AREA_ORDER.map(area => ({
+      stats: LINE_SHOP_AREAS.map(area => ({
         label: areaLabels(t, area),
         value: recordedAreaValue(area, bodyLine.loading || paintLine.loading || assemblyLine.loading, {
           body: String(bodyLine.exitVehicles),

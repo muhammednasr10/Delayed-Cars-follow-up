@@ -8,7 +8,6 @@ import {
   LogIn,
   LogOut,
   MessageSquareText,
-  PackageX,
   ScanLine,
   Wrench
 } from 'lucide-react'
@@ -203,15 +202,6 @@ export function useAssemblyDailyHubSections(refreshKey = 0) {
           productionPage: 'training',
           trainingTab: 'org'
         })
-    },
-    showHomeCard('production_home__damaged') && {
-      key: 'damagedParts',
-      title: t('modules.damagedParts'),
-      description: t('modules.damagedPartsDesc'),
-      icon: PackageX,
-      tone: 'text-orange-300 bg-orange-500/15',
-      accent: 'orange' as const,
-      onClick: () => go({ department: 'production', productionArea: 'assembly', productionPage: 'damagedParts' })
     },
     showHomeCard('production_home__missions') && {
       key: 'missions',
