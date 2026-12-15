@@ -1,11 +1,8 @@
 import { useEffect, useState } from 'react'
+import { useAppPeriod } from '../Context/AppPeriodContext'
+import { dateInPeriod, localDayKeyFromIso, monthsInPeriod } from '../Utils/appPeriod'
 import { countsInStopTotals, getProductionLineStops, stopDurationMinutes } from '../services/productionStopService'
 import type { LineScope } from '../Types/navigation'
-
-function currentYm(): { year: number; month: number } {
-  const d = new Date()
-  return { year: d.getFullYear(), month: d.getMonth() + 1 }
-}
 
 export function formatStopHoursForCard(totalMinutes: number): string {
   if (totalMinutes <= 0) return '0'
@@ -15,18 +12,21 @@ export function formatStopHoursForCard(totalMinutes: number): string {
 }
 
 export function useProductionStopMonthCounts(refreshKey = 0, area: LineScope = 'assembly') {
+  const period = useAppPeriod()
   const [totalMinutes, setTotalMinutes] = useState(0)
   const [lostVehicles, setLostVehicles] = useState(0)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     let cancelled = false
-    const { year, month } = currentYm()
     setLoading(true)
-    void getProductionLineStops(year, month, area)
-      .then(stops => {
+    void Promise.all(monthsInPeriod(period).map(item => getProductionLineStops(item.year, item.month, area)))
+      .then(lists => {
         if (cancelled) return
-        const counted = stops.filter(countsInStopTotals)
+        const counted = lists
+          .flat()
+          .filter(stop => dateInPeriod(localDayKeyFromIso(stop.startedAt), period))
+          .filter(countsInStopTotals)
         setTotalMinutes(counted.reduce((sum, stop) => sum + stopDurationMinutes(stop.startedAt, stop.endedAt), 0))
         setLostVehicles(counted.reduce((sum, stop) => sum + stop.lostVehicles, 0))
       })
@@ -42,7 +42,7 @@ export function useProductionStopMonthCounts(refreshKey = 0, area: LineScope = '
     return () => {
       cancelled = true
     }
-  }, [refreshKey, area])
+  }, [refreshKey, area, period])
 
   return { totalMinutes, lostVehicles, loading }
 }

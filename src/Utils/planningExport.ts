@@ -1,6 +1,7 @@
 import type { ProductionOrder } from '../Types/production'
 import type { ProductionPlanWorkDayEdit } from '../Types/productionPlanWorkDayDaily'
-import type { DailyTrackingRow } from './planningDailyTracking'
+import { localTodayIso, type DailyTrackingRow } from './planningDailyTracking'
+import { countedActualHours } from './productionPlanWorkDayDaily'
 import type { PlanOrdersCoverageRow } from './planOrdersCoverage'
 import { planProgressPercent, type PlanFamilySection } from './productionPlanSummary'
 
@@ -137,11 +138,15 @@ export function buildWorkDaysExportRows(
   dayTypeLabel: (dayType: ProductionPlanWorkDayEdit['dayType']) => string,
   formatEfficiency: (value: number | null) => string
 ): WorkDayExportRow[] {
-  return rows.map(row => ({
-    date: formatDate(row.workDate),
-    dayType: dayTypeLabel(row.dayType),
-    laborAttendance: formatEfficiency(row.laborAttendanceEfficiency),
-    plannedHours: row.plannedHours ? String(row.plannedHours) : '',
-    actualHours: row.actualHours ? String(row.actualHours) : ''
-  }))
+  const today = localTodayIso()
+  return rows.map(row => {
+    const actualHours = countedActualHours(row, today)
+    return {
+      date: formatDate(row.workDate),
+      dayType: dayTypeLabel(row.dayType),
+      laborAttendance: formatEfficiency(row.laborAttendanceEfficiency),
+      plannedHours: row.plannedHours ? String(row.plannedHours) : '',
+      actualHours: actualHours ? String(actualHours) : ''
+    }
+  })
 }

@@ -1,37 +1,30 @@
 import { useCallback, useEffect, useState } from 'react'
 import { History } from 'lucide-react'
+import { useAppPeriod } from '../Context/AppPeriodContext'
+import { dateInPeriod, monthsInPeriod } from '../Utils/appPeriod'
 import { useLang } from '../i18n/LanguageContext'
-import { inputCls } from './FormField'
 import { getStationManpowerHistory } from '../services/stationManpowerDailyService'
 import type { StationManpowerHistoryEntry } from '../Types/stationManpowerDaily'
 
-function currentYm(): { year: number; month: number } {
-  const d = new Date()
-  return { year: d.getFullYear(), month: d.getMonth() + 1 }
-}
-
 export function StationManpowerHistoryTab() {
   const { t } = useLang()
-  const init = currentYm()
-  const [year, setYear] = useState(init.year)
-  const [month, setMonth] = useState(init.month)
+  const period = useAppPeriod()
   const [rows, setRows] = useState<StationManpowerHistoryEntry[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-
-  const monthValue = `${year}-${String(month).padStart(2, '0')}`
 
   const load = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
-      setRows(await getStationManpowerHistory(year, month))
+      const lists = await Promise.all(monthsInPeriod(period).map(item => getStationManpowerHistory(item.year, item.month)))
+      setRows(lists.flat().filter(row => dateInPeriod(row.workDate, period)))
     } catch (e) {
       setError(e instanceof Error ? e.message : t('common.error'))
     } finally {
       setLoading(false)
     }
-  }, [year, month, t])
+  }, [period, t])
 
   useEffect(() => {
     void load()
@@ -49,21 +42,6 @@ export function StationManpowerHistoryTab() {
             <p className="text-sm text-slate-400">{t('manpower.history.subtitle')}</p>
           </div>
         </div>
-        <label className="block">
-          <span className="mb-1 block text-xs font-bold text-slate-400">{t('attendance.month')}</span>
-          <input
-            type="month"
-            className={inputCls()}
-            value={monthValue}
-            onChange={e => {
-              const [y, m] = e.target.value.split('-').map(Number)
-              if (y && m) {
-                setYear(y)
-                setMonth(m)
-              }
-            }}
-          />
-        </label>
       </div>
 
       {error && (

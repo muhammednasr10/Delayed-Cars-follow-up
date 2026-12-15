@@ -13,13 +13,15 @@ export type IplFeedingRow = {
   partId: string
   partNumber: string
   partName: string
+  partNameAr: string
+  partNameEn: string
   qtyPerVehicle: number
   stationCode: string | null
   stationSortOrder: number | null
   warehouseType: FeedingWarehouseType
   warehouseTypeLabel: string
   qtyAvailable: number
-  partDirection: 'right' | 'left' | 'either' | 'other'
+  partDirection: 'right' | 'left' | 'both' | 'either' | 'other'
   partDirectionLabel: string
   partKindLabel: string
   dimensions: string
@@ -29,6 +31,11 @@ export type IplFeedingRow = {
   supplierLabel: string
   cartonQty: string
   feedingMethod: string
+  packingLabel: string
+  dimensionsLwh: string
+  rackAddress: string
+  shelfNo: string
+  rackQty: string
 }
 
 export type ModelPartInventory = {

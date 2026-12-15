@@ -1,6 +1,6 @@
 import { useNavigation } from '../../../Context/NavigationContext'
 import { WarehouseRacksTab } from './WarehouseRacksTab'
-import { WarehouseCartsTab } from './WarehouseCartsTab'
+import { WarehouseFeedingPlanCartsTab } from '../WarehouseFeedingPlanCartsTab'
 import type { Warehouse } from '../../../Types/warehouse'
 import type { Station } from '../../../Types/settings'
 
@@ -16,7 +16,7 @@ export function WarehouseEquipmentTab({ warehouses, stations, canManage, notify 
   const subTab = nav.warehousesEquipmentSubTab
 
   if (subTab === 'carts') {
-    return <WarehouseCartsTab warehouses={warehouses} canManage={canManage} notify={notify} />
+    return <WarehouseFeedingPlanCartsTab warehouses={warehouses} canManage={canManage} notify={notify} />
   }
 
   return <WarehouseRacksTab warehouses={warehouses} stations={stations} canManage={canManage} notify={notify} />

@@ -91,11 +91,6 @@ export function useMissingPartsData() {
     setSelectedVehicleIds(new Set())
   }, [listTab, filters])
 
-  const modelOptions = useMemo(
-    () => Array.from(new Set(items.map(i => i.modelName).filter(Boolean))).sort(),
-    [items]
-  )
-
   const scopedItems = useMemo(() => {
     const base = filterRecords(items)
     if (shopOrgId) {
@@ -220,7 +215,6 @@ export function useMissingPartsData() {
     tabSource,
     filtered,
     tableRows,
-    modelOptions,
     activeVehicleCount,
     historyVehicleCount,
     tabVehicleCount,

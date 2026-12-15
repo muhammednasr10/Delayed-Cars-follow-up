@@ -52,4 +52,20 @@ describe('excel worksheet layout', () => {
     expect(shared).toContain('xml:space="preserve"')
     expect(shared).toContain('بدون بركت ماسورة التكييف\nبدون بلية شداد سير تكييف')
   })
+
+  it('writes a vertical merge and keeps the chassis value on the first cell only', () => {
+    const merged: ExcelSheet = {
+      name: 'سيارات مستكملة',
+      rows: [
+        ['رقم الشاسيه', 'السبب'],
+        ['3133', 'بدون اقصام امامي'],
+        ['3133', 'بدون اقصام خلفي']
+      ],
+      merges: [{ r1: 1, c1: 0, r2: 2, c2: 0 }]
+    }
+    const xml = excelWorksheetXml(merged)
+    expect(xml).toContain('<mergeCell ref="A2:A3"/>')
+    expect(xml).toContain('<c r="A3" s="1"/>')
+    expect(xml).not.toContain('<c r="A3" t="s"')
+  })
 })

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertOctagon, CircleStop, Pencil, Plus, Trash2 } from 'lucide-react'
+import { useAppPeriod } from '../../Context/AppPeriodContext'
+import { dateInPeriod, localDayKeyFromIso, monthsInPeriod } from '../../Utils/appPeriod'
 import { useCanManageProduction } from '../../hooks/useCanManageProduction'
 import { useLineSection } from '../../hooks/useLineSection'
 import { useNavigation } from '../../Context/NavigationContext'
@@ -36,11 +38,6 @@ type DeptSummaryRow = {
   minutes: number
 }
 
-function currentYm() {
-  const d = new Date()
-  return { year: d.getFullYear(), month: d.getMonth() + 1 }
-}
-
 function emptyForm(): ProductionLineStopInput {
   return {
     stopReason: '',
@@ -71,9 +68,9 @@ export function ProductionStopsTab() {
   const canManage = useCanManageProduction()
   const area = useLineSection()
 
-  const init = currentYm()
-  const [year, setYear] = useState(init.year)
-  const [month, setMonth] = useState(init.month)
+  const period = useAppPeriod()
+  const year = period.year
+  const month = period.month
   const [items, setItems] = useState<ProductionLineStop[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -96,7 +93,8 @@ export function ProductionStopsTab() {
     setLoading(true)
     setError('')
     try {
-      setItems(await getProductionLineStops(year, month, area))
+      const lists = await Promise.all(monthsInPeriod(period).map(item => getProductionLineStops(item.year, item.month, area)))
+      setItems(lists.flat().filter(item => dateInPeriod(localDayKeyFromIso(item.startedAt), period)))
       setSetupRequired(false)
     } catch (e) {
       const msg = e instanceof Error ? e.message : t('common.error')
@@ -106,7 +104,7 @@ export function ProductionStopsTab() {
     } finally {
       setLoading(false)
     }
-  }, [year, month, area, t])
+  }, [period, area, t])
 
   useEffect(() => {
     void load()
@@ -355,18 +353,6 @@ export function ProductionStopsTab() {
               <p className="text-sm text-slate-400">{t('productivity.stops.subtitle')}</p>
             </div>
           </div>
-          <input
-            type="month"
-            className={`${inputCls()} w-full sm:w-auto sm:min-w-[10rem]`}
-            value={monthValue}
-            onChange={e => {
-              const [y, m] = e.target.value.split('-').map(Number)
-              if (y && m) {
-                setYear(y)
-                setMonth(m)
-              }
-            }}
-          />
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">

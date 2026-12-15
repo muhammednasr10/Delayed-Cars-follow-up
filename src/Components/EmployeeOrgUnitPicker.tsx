@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react'
 import { useLang } from '../i18n/LanguageContext'
 import type { FactoryOrgUnit } from '../Types/factoryOrg'
 import { buildOrgPickerLevels, orgLevelLabel } from '../Utils/employeeOrgPicker'
+import { FilterCountSelect } from './FilterMultiSelect'
 
 type Props = {
   units: FactoryOrgUnit[]
@@ -14,16 +15,20 @@ type Props = {
   allowEmpty?: boolean
   /** Hide per-level labels (إدارة / قسم / …) — useful when the outer field already has a title. */
   hideLevelLabels?: boolean
+  /** When set, each option shows this registered-employee count. */
+  optionCounts?: Record<string, number>
+  /** Lay levels in one wrapping row instead of a two-column stack. */
+  inline?: boolean
 }
 
 function selectCls() {
   return 'input-dark'
 }
 
-function Field({ label, children }: { label?: string; children: ReactNode }) {
-  if (!label) return <div className="block">{children}</div>
+function Field({ label, children, className }: { label?: string; children: ReactNode; className?: string }) {
+  if (!label) return <div className={className ?? 'block'}>{children}</div>
   return (
-    <label className="block space-y-1.5">
+    <label className={`block space-y-1.5 ${className ?? ''}`}>
       <span className="text-sm font-bold text-slate-300">{label}</span>
       {children}
     </label>
@@ -37,7 +42,9 @@ export function EmployeeOrgUnitPicker({
   className,
   emptyLabel,
   allowEmpty = true,
-  hideLevelLabels = false
+  hideLevelLabels = false,
+  optionCounts,
+  inline = false
 }: Props) {
   const { t } = useLang()
   const blank = emptyLabel ?? '—'
@@ -59,13 +66,16 @@ export function EmployeeOrgUnitPicker({
   }
 
   const singleCompact = hideLevelLabels && levels.length <= 1
+  const levelClass = inline ? 'min-w-[10.5rem] flex-1' : undefined
 
   return (
     <div
       className={
-        singleCompact
-          ? className ?? ''
-          : `grid grid-cols-1 gap-4 sm:grid-cols-2 ${className ?? ''}`
+        inline
+          ? (className ?? 'flex flex-wrap items-end gap-3')
+          : singleCompact
+            ? className ?? ''
+            : `grid grid-cols-1 gap-4 sm:grid-cols-2 ${className ?? ''}`
       }
     >
       {levels.map(level => {
@@ -73,24 +83,39 @@ export function EmployeeOrgUnitPicker({
         return (
           <Field
             key={level.depth}
+            className={levelClass}
             label={hideLevelLabels ? undefined : orgLevelLabel(level.parentId, units, t)}
           >
-            <select
-              className={selectCls()}
-              value={level.selectedId}
-              onChange={e => setLevel(level.depth, e.target.value)}
-            >
-              {showEmpty && (
-                <option value="" disabled={!allowEmpty && level.depth === 0 && !level.selectedId}>
-                  {level.depth === 0 ? (allowEmpty ? blank : '—') : '—'}
-                </option>
-              )}
-              {level.options.map(option => (
-                <option key={option.id} value={option.id}>
-                  {option.name}
-                </option>
-              ))}
-            </select>
+            {optionCounts ? (
+              <FilterCountSelect
+                options={level.options.map(option => ({
+                  value: option.id,
+                  label: option.name,
+                  count: optionCounts[option.id] ?? 0
+                }))}
+                value={level.selectedId}
+                onChange={next => setLevel(level.depth, next)}
+                allLabel={level.depth === 0 ? (allowEmpty ? blank : '—') : '—'}
+                ariaLabel={orgLevelLabel(level.parentId, units, t)}
+              />
+            ) : (
+              <select
+                className={selectCls()}
+                value={level.selectedId}
+                onChange={e => setLevel(level.depth, e.target.value)}
+              >
+                {showEmpty && (
+                  <option value="" disabled={!allowEmpty && level.depth === 0 && !level.selectedId}>
+                    {level.depth === 0 ? (allowEmpty ? blank : '—') : '—'}
+                  </option>
+                )}
+                {level.options.map(option => (
+                  <option key={option.id} value={option.id}>
+                    {option.name}
+                  </option>
+                ))}
+              </select>
+            )}
           </Field>
         )
       })}

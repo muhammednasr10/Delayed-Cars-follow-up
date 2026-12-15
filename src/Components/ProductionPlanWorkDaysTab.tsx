@@ -1,10 +1,10 @@
-import { useMemo } from 'react'
-import { CalendarDays } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { CalendarDays, Settings2 } from 'lucide-react'
 import { useWorkDaysData } from '../hooks/useWorkDaysData'
-import { inputCls } from './FormField'
 import { ProductivitySummaryCards } from './productivity/ProductivitySummaryCards'
 import { TableExportButtons } from './TableExportButtons'
 import { SummaryPill } from './production/PlanStatCards'
+import { WorkDaysDefaultsModal } from './production/WorkDaysDefaultsModal'
 import { WorkDaysMonthTable } from './production/WorkDaysMonthTable'
 import { buildWorkDaysExportRows } from '../Utils/planningExport'
 import type { TableExportColumn } from '../Utils/tableExport'
@@ -17,6 +17,7 @@ type Props = {
 export function ProductionPlanWorkDaysTab({ onAvailableDaysChange, variant = 'summary' }: Props) {
   const h = useWorkDaysData(onAvailableDaysChange, variant)
   const { t, isWorkDaysOnly, canEditRows } = h
+  const [defaultsOpen, setDefaultsOpen] = useState(false)
 
   const workDaysExportColumns = useMemo<TableExportColumn<ReturnType<typeof buildWorkDaysExportRows>[number]>[]>(
     () => [
@@ -48,18 +49,6 @@ export function ProductionPlanWorkDaysTab({ onAvailableDaysChange, variant = 'su
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="month"
-              className={`${inputCls()} w-full py-2 text-sm sm:w-auto`}
-              value={h.monthValue}
-              onChange={e => {
-                const [y, m] = e.target.value.split('-').map(Number)
-                if (y && m) {
-                  h.setYear(y)
-                  h.setMonth(m)
-                }
-              }}
-            />
             {isWorkDaysOnly && !h.loading && h.workDaysExportRows.length > 0 && (
               <TableExportButtons
                 filename={`planning-work-days-${h.monthValue}`}
@@ -103,7 +92,33 @@ export function ProductionPlanWorkDaysTab({ onAvailableDaysChange, variant = 'su
         <div className="mb-3 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{h.error}</div>
       )}
 
+      {canEditRows && (
+        <div className="mb-2 flex justify-start">
+          <button
+            type="button"
+            onClick={() => setDefaultsOpen(true)}
+            disabled={h.loading || h.rows.length === 0}
+            title={t('productionOrders.workDaysTab.defaults.open')}
+            aria-label={t('productionOrders.workDaysTab.defaults.open')}
+            className="inline-flex items-center gap-2 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-sm font-bold text-violet-100 hover:bg-violet-500/20 disabled:opacity-40"
+          >
+            <Settings2 className="h-4 w-4" />
+            {t('productionOrders.workDaysTab.defaults.open')}
+          </button>
+        </div>
+      )}
+
       <WorkDaysMonthTable data={h} />
+
+      {canEditRows && (
+        <WorkDaysDefaultsModal
+          open={defaultsOpen}
+          saving={h.saving}
+          rows={h.rows}
+          onClose={() => setDefaultsOpen(false)}
+          onApply={(plannedHours, weekend) => h.applyMonthDefaults(plannedHours, weekend)}
+        />
+      )}
     </div>
   )
 }

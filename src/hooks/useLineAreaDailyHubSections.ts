@@ -5,13 +5,14 @@ import { useAuth } from '../Context/AuthContext'
 import { useNavigation } from '../Context/NavigationContext'
 import { usePermissions } from '../Context/PermissionsContext'
 import { useLang } from '../i18n/LanguageContext'
+import { getAttendanceHeadcounts } from '../services/attendanceHeadcountService'
 import {
-  computeDailyAttendanceEfficiency,
   countPresentToday,
   countTodayAttendanceByStatus,
   getAttendanceDaysForDate,
   localTodayIso
 } from '../services/attendanceService'
+import { attendanceEfficiencyPct, resolveHeadcountDenominator } from '../Utils/attendanceHeadcount'
 import { getEmployees } from '../services/employeesService'
 import { getFactoryOrgUnits } from '../services/factoryOrgService'
 import { getMissingParts } from '../services/missingPartsService'
@@ -64,15 +65,15 @@ export function useLineAreaDailyHubSections(area: LineHomeArea, refreshKey = 0) 
   useEffect(() => {
     let cancelled = false
     const today = localTodayIso()
-    const now = new Date()
     setAttendanceLoading(true)
     void Promise.all([
       getEmployees(),
       getFactoryOrgUnits({ includeInactive: true }),
       getAttendanceDaysForDate(today),
-      getProductionPlanDayType(today)
+      getProductionPlanDayType(today),
+      getAttendanceHeadcounts()
     ])
-      .then(([employees, orgUnits, days, planDayType]) => {
+      .then(([employees, orgUnits, days, planDayType, planned]) => {
         if (cancelled) return
         const ids = workforceIdsForArea(employees, orgUnits, area)
         setAreaMissing(ids == null)
@@ -85,18 +86,13 @@ export function useLineAreaDailyHubSections(area: LineHomeArea, refreshKey = 0) 
             workDate: record.workDate,
             status: record.status
           }))
-        const planDayByDate = new Map(planDayType ? [[today, planDayType]] : [])
-        const effMap = computeDailyAttendanceEfficiency(
-          activeIds,
-          now.getFullYear(),
-          now.getMonth() + 1,
-          dayRecords,
-          today,
-          planDayByDate
-        )
-        setEfficiency(ids == null ? null : (effMap.get(today) ?? null))
-        setPresentTodayCount(ids == null ? 0 : countPresentToday(activeIds, dayRecords, today, planDayType))
-        setWorkforceCount(activeIds.length)
+        const present = ids == null ? 0 : countPresentToday(activeIds, dayRecords, today, planDayType)
+        const activeEmployees = employees.filter(employee => employee.isActive)
+        const areaPeople = activeEmployees.filter(employee => activeIdSet.has(employee.id))
+        const denominator = resolveHeadcountDenominator(areaPeople, activeEmployees, orgUnits, planned, planned[area])
+        setEfficiency(ids == null ? null : attendanceEfficiencyPct(present, denominator))
+        setPresentTodayCount(present)
+        setWorkforceCount(denominator)
         setStatusCounts(
           ids == null
             ? { vacation: 0, sick: 0, absent: 0, permission: 0, late: 0 }

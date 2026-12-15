@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
 import { ClipboardList, Target } from 'lucide-react'
 import type { ProductionPlanOrdersState } from '../../hooks/useProductionPlanOrders'
-import { inputCls } from '../FormField'
 import { formatTaktMinutes } from '../../Utils/productionLineRate'
 import { TableExportButtons } from '../TableExportButtons'
 import { ProductionPlanEntryModal } from './ProductionPlanEntryModal'
@@ -65,19 +64,6 @@ export function ProductionPlanView({ h }: Props) {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <h4 className="text-base font-black text-violet-200">{t('productionOrders.monthlyPlanSection')}</h4>
               <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="month"
-                  className={`${inputCls()} w-full py-2 text-sm sm:w-auto`}
-                  value={h.planMonthValue}
-                  onChange={e => {
-                    const [y, m] = e.target.value.split('-').map(Number)
-                    if (y && m) {
-                      h.setPlanYear(y)
-                      h.setPlanMonth(m)
-                    }
-                  }}
-                  title={t('productionOrders.planMonth')}
-                />
                 {canManage && (
                   <button
                     type="button"

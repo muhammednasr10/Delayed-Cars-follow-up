@@ -91,6 +91,15 @@ export const translations = {
       title: 'القائمة',
       openMenu: 'فتح القائمة'
     },
+    period: {
+      prevMonth: 'الشهر السابق',
+      nextMonth: 'الشهر التالي',
+      pickRange: 'تحديد فترة',
+      from: 'من',
+      to: 'إلى',
+      apply: 'تطبيق الفترة',
+      currentMonth: 'الشهر الحالي'
+    },
     damagedParts: {
       title: 'الأجزاء التالفة',
       subtitle: 'تسجيل ومتابعة الأجزاء التالفة في خط الإنتاج',
@@ -1004,7 +1013,8 @@ export const translations = {
         annualTargetsTitle: 'أهداف الإنتاج السنوية',
         viewHint: 'عرض ومتابعة الخطة — للتسجيل والتعديل استخدم «الخطة السنوية» أو «خطة الشهر واللوازم».',
         requirementsTitle: 'لوازم الشهر',
-        requirementsHint: 'أيام وساعات العمل المتاحة ومعدل الخط (JPH) للشهر المختار.',
+        requirementsHint: 'ساعات العمل المتاحة ومعدل الخط (JPH) للشهر المختار. عدد أيام العمل المتاحة يتحسب من تبويب أيام العمل.',
+        availableDaysFromWorkDays: 'يتحسب من تبويب أيام العمل: أيام العمل + الإضافي.',
         targetsTitle: 'أهداف إنتاج الشهر'
       },
       annualPlan: 'الخطة السنوية',
@@ -1177,6 +1187,17 @@ export const translations = {
           substitute: 'بدل'
         },
         vacationWorkHint: 'تفعيل ساعات العمل الفعلية رغم أن اليوم أجازة في الخطة',
+        defaults: {
+          open: 'افتراضي',
+          title: 'افتراضي أيام العمل',
+          hint: 'ساعات الخطة لأيام العمل، والجمعة أو الجمعة والسبت أجازة. بعد التطبيق تقدر تعدّل أي يوم لوحده.',
+          plannedHours: 'ساعات العمل المخطط لها خلال الشهر',
+          weekend: 'الأجازة الأسبوعية',
+          fridayOnly: 'الجمعة بس',
+          fridaySaturday: 'الجمعة والسبت',
+          apply: 'تطبيق على الشهر',
+          actualPending: 'ساعات العمل الفعلية بتتحسب بعد ما اليوم يخلص'
+        },
         breakdown: {
           title: 'إنتاجية كل موديل',
           entryTitle: 'إنتاجية الدخول لكل موديل',
@@ -1310,14 +1331,22 @@ export const translations = {
           safetyFactor: 'معامل الأمان',
           lotSize: 'حجم اللوط (سيارة)',
           leadTime: 'زمن التوريد (دقيقة)',
+          efficiency: 'كفاءة التغذية (%)',
+          cartonDrop: 'وقت تنزيل الكرتونة (دقيقة)',
+          cartCapacity: 'سعة التاجرة (كراتين)',
+          cartsPerTrip: 'عدد عربات التغذية للرحلة الواحدة',
+          workMinutes: 'إجمالي وقت العمل (دقيقة)',
           shiftHours: 'ساعات الشفت',
           reset: 'إعادة الافتراضي',
           resetDone: 'تمت إعادة الإعدادات الافتراضية'
         },
-        planNewTitle: 'إنشاء خطة تغذية',
-        planSubTabs: { ipl: 'القطع', trips: 'الرحلات', carts: 'التاجرات' },
-        planSubmit: 'حفظ الخطة',
+        planNewTitle: 'الخطة الثابتة للموديل',
+        planFixedHint: 'اختار موديل الأب ثم الفرع. كل فرع له خطة تغذية محفوظة خاصة بيه. نوع المخزن والمحطة بحث للعرض فقط ومش بيغيّروا الخطة.',
+        planSubTabs: { ipl: 'الرئيسية', trips: 'الرحلات', carts: 'التاجرات', racks: 'الراكات' },
+        timesPerShift: '{n} مرة/شفت',
+        planSubmit: 'حفظ الخطة الثابتة',
         planList: 'خطط التغذية',
+        planListForModel: 'خطط {model}',
         planEmpty: 'لا توجد خطط تغذية',
         planEmptyForModel: 'لا توجد خطط تغذية للموديل {model}',
         pickModelForPlans: 'اختر موديلاً لعرض خططه',
@@ -1337,6 +1366,21 @@ export const translations = {
         cols: {
           partNo: 'رقم الجزء',
           partName: 'اسم الجزء',
+          partNameAr: 'اسم الجزء بالعربية',
+          models: 'الموديلات',
+          qtyPerCar: 'الكمية/السيارة',
+          packing: 'طريقة الباكينج',
+          partWeight: 'وزن الجزء',
+          boxQty: 'الكمية في الصندوق',
+          lotCartons: 'إجمالي عدد الكراتين للوط',
+          totalWeight: 'إجمالي الوزن',
+          lineCartons: 'سعة الخط (كراتين)',
+          reorderTime: 'وقت إعادة الطلب',
+          feedRate: 'معدل تكرار التغذية',
+          lineParts: 'سعة الخط (أجزاء)',
+          dimensionsLwh: 'أبعاد الجزء (طول * عرض * ارتفاع)',
+          rackAddress: 'عنوان الراك',
+          shelfNo: 'رقم الرف',
           qv: 'Q/V',
           direction: 'اتجاه الجزء',
           station: 'المحطة',
@@ -1344,6 +1388,7 @@ export const translations = {
           dimensions: 'أبعاد الجزء',
           weight: 'الوزن',
           classification: 'التصنيف',
+          partClass: 'تصنيف الجزء',
           rackCapacity: 'سعة الراك',
           supplier: 'المورد',
           cartonQty: 'الكمية في الكرتونة',
@@ -1355,6 +1400,7 @@ export const translations = {
         direction: {
           right: 'يمين',
           left: 'شمال',
+          both: 'يمين وشمال',
           either: 'مش هتفرق'
         },
         history: 'سجل التغذية',
@@ -1389,9 +1435,8 @@ export const translations = {
         iplImportSheetCount: '{n} ورقة',
         iplImportPartCount: '{n} سطر BOM',
         iplImportSkipped: 'تخطّي',
-        iplImportRows: '{n} قطعة'
-      },
-      cartsHint: 'سجل التاجرات مع الحمل الأقصى وأبعاد الدوليات لحساب رحلات التغذية',
+        iplImportRows: '{n} قطعة',
+        cartsHint: 'سجل التاجرات مع الحمل الأقصى وأبعاد الدوليات لحساب رحلات التغذية',
       cartsEmpty: 'لا توجد تاجرات — أضف تاجرة أولاً',
       carts: {
         add: 'إضافة تاجرة',
@@ -1422,6 +1467,7 @@ export const translations = {
           tripSlots: 'لا توجد دولية فارغة',
           tripDims: 'لا تتسع في الدولية المتبقية'
         }
+      }
       },
       equipment: {
         subTabs: { racks: 'الراكات', carts: 'التاجرات' },
@@ -1436,14 +1482,20 @@ export const translations = {
         codeRequired: 'كود المعدة مطلوب',
         optional: 'اختياري',
         deleteConfirm: 'هل تريد إيقاف هذا السجل؟',
+        usageAction: 'أجزاء الراك',
+        usageVolume: 'الحجم اللي بتشغله الأجزاء',
         cols: {
           code: 'الكود',
           name: 'الاسم',
           capacity: 'السعة',
+          partCount: 'عدد الأجزاء',
           dimensions: 'الأبعاد',
           direction: 'الاتجاه',
           cartType: 'النوع',
-          status: 'الحالة'
+          status: 'الحالة',
+          lengthMm: 'الطول (مم)',
+          widthMm: 'العرض (مم)',
+          heightMm: 'الارتفاع (مم)'
         },
         status: { active: 'نشط', maintenance: 'صيانة', retired: 'موقوف' }
       },
@@ -1764,6 +1816,9 @@ export const translations = {
         summary: {
           title: 'ملخص اليوم',
           total: 'إجمالي العمالة',
+          planned: 'أعداد العمالة',
+          current: 'الموظفون الحاليون',
+          efficiency: 'كفاءة الحضور والانصراف {pct} — (حاضر + تأخير) ÷ أعداد الفنيين',
           onSite: 'في العمل (حاضر + تأخير + إذن)',
           footnote: 'في العمل: {onSite} — غائب/إجازة/مرضى: {away} من {total}',
           detailHint: 'التوزيع حسب القسم',
@@ -1777,7 +1832,7 @@ export const translations = {
         },
         report: {
           title: 'تقرير النهاردة',
-          hint: 'الكفاءة = (حاضر + تأخير) من إجمالي العدد. المدير والمهندس يظهروا في صفهم حتى لو تبعيتهم على الخط.',
+          hint: 'الكفاءة = (حاضر + تأخير) ÷ عدد العمالة المحدد للقسم. لو القسم من غير عدد، تتحسب على الموظفين المسجلين. المدير والمهندس يظهروا في صفهم حتى لو تبعيتهم على الخط.',
           loadError: 'تعذر تحميل تقرير اليوم.',
           group: 'المجموعة',
           headcount: 'العدد',
@@ -2523,7 +2578,20 @@ export const translations = {
         vinConflictKeep: 'سيبه في القائمة وضيفه هنا كمان',
         vinConflictSkip: 'متضيفوش'
       },
-      history: { empty: 'لا توجد سيارات منتهية في الأرشيف بعد.' },
+        history: { empty: 'لا توجد سيارات منتهية في الأرشيف بعد.' },
+      backup: {
+        action: 'نسخ احتياطي',
+        title: 'نسخ احتياطي للأرشيف',
+        question: 'هل عايز النسخة دي تشيل البيانات من البرنامج ولا تاخد نسخة بس؟',
+        detail: 'هتنزل ملف إكسل بالأرشيف الظاهر دلوقتي: {vehicles} سيارة و {lines} سجل.',
+        copyOnly: 'نسخة بس',
+        copyAndRemove: 'نسخة وشيل البيانات',
+        busyCopy: 'جاري تنزيل النسخة...',
+        busyRemove: 'النسخة نزلت. جاري شيل البيانات...',
+        removed: 'اتشال الأرشيف من البرنامج بعد حفظ النسخة ({lines} سجل).',
+        removeDenied: 'محتاج صلاحية الحذف عشان تشيل البيانات من البرنامج.',
+        exportEmpty: 'مفيش صفوف ظاهرة عشان تتنسخ.'
+      },
       cols: {
         vin: 'رقم الشاسيه',
         model: 'الموديل',
@@ -2670,7 +2738,22 @@ export const translations = {
       deleteTitle: 'حذف الموظف',
       deleteConfirm: 'حذف الموظف «{name}» نهائياً؟ لا يمكن التراجع.',
       deleteDone: 'تم حذف الموظف.',
-      tabs: { current: 'الموظفون الحاليون', former: 'الموظفون السابقون' },
+      tabs: { current: 'الموظفون الحاليون', former: 'الموظفون السابقون', headcount: 'أعداد العمالة' },
+      headcount: {
+        title: 'أعداد العمالة',
+        hint: 'دوس أيقونة المسميات جنب كل قسم وحدد عدد كل مسمى. رقم القسم الرئيسي يتحسب لما الفروع فاضية. لو مجموع الفروع اختلف عن القسم الرئيسي هيظهر تنبيه.',
+        rolesAction: 'أعداد المسميات',
+        conflictTitle: 'في تعارض بين القسم الرئيسي والفروع',
+        conflictLine: '{unit} — {role}: القسم {parent} والفروع {children}',
+        adjustChildren: 'عدّل أعداد الأقسام دي. تغيير الفرع يحدّث القسم اللي فوقه، وتغيير القسم اللي فوق يسيبك تعدّل الأقسام بنفسك.',
+        department: 'الإدارة / الفرع',
+        empty: 'لا توجد إدارات في الهيكل التنظيمي.',
+        registered: 'المسجلين',
+        count: 'عدد العمالة',
+        saved: 'تم حفظ أعداد العمالة.',
+        savedLocal: 'اتحفظت على الجهاز ده. باقي المستخدمين هيشوفوها بعد تطبيق تحديث قاعدة البيانات.',
+        countPh: 'عدد'
+      },
       formerSubtitle: 'من تركوا العمل نهائياً — استبعاد، استقالة، أو إنهاء خدمة.',
       formerEmpty: 'لا يوجد موظفون سابقون مسجلون.',
       employmentStatus: {
@@ -2737,7 +2820,14 @@ export const translations = {
           EMPTY_SHEET: 'الملف فارغ أو بدون صف عناوين وبيانات'
         }
       },
-      filters: { search: 'بحث بالاسم أو الكود...', role: 'كل المسميات', orgUnit: 'كل التبعيات', status: 'كل الحالات' },
+      filters: {
+        search: 'بحث بالاسم أو الكود...',
+        role: 'كل المسميات',
+        rolesSelected: '{n} مسميات',
+        clear: 'مسح',
+        orgUnit: 'كل التبعيات',
+        status: 'كل الحالات'
+      },
       steps: {
         basic: 'البيانات الأساسية',
         location: 'المكان والتبعية',
@@ -3666,6 +3756,17 @@ export const translations = {
         directionAny: '—',
         directionRight: 'ي (يمين)',
         directionLeft: 'ش (شمال)',
+        directionBoth: 'ي/ش (يمين وشمال)',
+        copyFeeding: 'نفس رقم الجزء له بيانات تغذية في {model}',
+        copyFeedingAction: 'استخدام نفس البيانات',
+        partSection: 'بيانات الجزء',
+        packingSection: 'بيانات الباكينج',
+        packingDimsTitle: 'أبعاد الباكينج',
+        packing_length: 'طول الباكينج',
+        packing_width: 'عرض الباكينج',
+        packing_height: 'ارتفاع الباكينج',
+        packing_volume: 'حجم الباكينج',
+        rackSection: 'بيانات الراك',
         packingSelect: '— اختر الباكينج —',
         packingCarton: 'كرتونة',
         packingBin: 'برنيكة',
@@ -3681,8 +3782,14 @@ export const translations = {
         part_height: 'ارتفاع الجزء',
         part_volume: 'حجم الجزء',
         feeding_method: 'طريقة التغذية',
-        packing: 'الباكينج',
+        packing: 'طريقة الباكينج',
         carton_qty: 'الكمية في الكرتونة',
+        packingAdd: 'إضافة طريقة باكينج',
+        packingAddPh: 'اسم الطريقة',
+        launch_point: 'نقطة الإنطلاق',
+        launchSelect: '— اختر نقطة الإنطلاق —',
+        launchAdd: 'إضافة نقطة إنطلاق',
+        launchAddPh: 'اسم النقطة',
         part_weight: 'وزن الجزء',
         carton_weight: 'وزن الكرتونة',
         part_direction: 'اتجاه الجزء',
@@ -3690,7 +3797,13 @@ export const translations = {
         rack_length: 'طول الراك',
         rack_width: 'عرض الراك',
         rack_height: 'ارتفاع الراك',
-        rack_size: 'حجم الراك'
+        rack_size: 'حجم الراك',
+        part_class: 'تصنيف الجزء',
+        line_capacity_parts: 'سعة الخط (أجزاء)',
+        shelf_no: 'رقم الرف',
+        rack_address: 'عنوان الراك',
+        partDimsTitle: 'أبعاد الجزء',
+        planFigures: 'أرقام اللوط من إعدادات التغذية'
       }
     },
     import: {
@@ -4259,6 +4372,15 @@ export const translations = {
     sidebar: {
       title: 'Menu',
       openMenu: 'Open menu'
+    },
+    period: {
+      prevMonth: 'Previous month',
+      nextMonth: 'Next month',
+      pickRange: 'Choose a period',
+      from: 'From',
+      to: 'To',
+      apply: 'Apply period',
+      currentMonth: 'Current month'
     },
     damagedParts: {
       title: 'Damaged parts',
@@ -5180,7 +5302,8 @@ export const translations = {
         annualTargetsTitle: 'Annual production targets',
         viewHint: 'View and track the plan — use «Annual plan» or «Monthly plan & requirements» to enter or edit.',
         requirementsTitle: 'Monthly requirements',
-        requirementsHint: 'Available work days, hours, and line rate (JPH) for the selected month.',
+        requirementsHint: 'Available working hours and line rate (JPH) for the selected month. Available work days are counted on the Work days tab.',
+        availableDaysFromWorkDays: 'Counted on the Work days tab: work days + overtime.',
         targetsTitle: 'Monthly production targets'
       },
       annualPlan: 'Annual plan',
@@ -5353,6 +5476,17 @@ export const translations = {
           substitute: 'Substitute day off'
         },
         vacationWorkHint: 'Enable actual work hours even though this day is planned as vacation',
+        defaults: {
+          open: 'Defaults',
+          title: 'Work day defaults',
+          hint: 'Planned hours for work days, with Friday or Friday and Saturday off. After applying, you can still change any day on its own.',
+          plannedHours: 'Planned work hours for the month',
+          weekend: 'Weekly off',
+          fridayOnly: 'Friday only',
+          fridaySaturday: 'Friday and Saturday',
+          apply: 'Apply to the month',
+          actualPending: 'Actual hours are counted after the day ends'
+        },
         breakdown: {
           title: 'Productivity by model',
           entryTitle: 'Entry productivity by model',
@@ -5486,14 +5620,22 @@ export const translations = {
           safetyFactor: 'Safety factor',
           lotSize: 'Lot size (vehicles)',
           leadTime: 'Lead time (min)',
+          efficiency: 'Feeding efficiency (%)',
+          cartonDrop: 'Carton drop time (min)',
+          cartCapacity: 'Cart capacity (cartons)',
+          cartsPerTrip: 'Feeding carts per trip',
+          workMinutes: 'Total work time (min)',
           shiftHours: 'Shift hours',
           reset: 'Reset defaults',
           resetDone: 'Settings reset to defaults'
         },
-        planNewTitle: 'Create feeding plan',
-        planSubTabs: { ipl: 'Parts', trips: 'Trips', carts: 'Carts' },
-        planSubmit: 'Save plan',
+        planNewTitle: 'Fixed plan for the model',
+        planFixedHint: 'Pick a parent model, then a branch. Each branch keeps its own feeding plan. Warehouse type and station only filter the list.',
+        planSubTabs: { ipl: 'Main', trips: 'Trips', carts: 'Carts', racks: 'Racks' },
+        timesPerShift: '{n} / shift',
+        planSubmit: 'Save fixed plan',
         planList: 'Feeding plans',
+        planListForModel: '{model} plans',
         planEmpty: 'No feeding plans',
         planEmptyForModel: 'No feeding plans for {model}',
         pickModelForPlans: 'Select a model to view its plans',
@@ -5513,6 +5655,21 @@ export const translations = {
         cols: {
           partNo: 'Part no.',
           partName: 'Part name',
+          partNameAr: 'Arabic part name',
+          models: 'Models',
+          qtyPerCar: 'Qty / vehicle',
+          packing: 'Packing',
+          partWeight: 'Part weight',
+          boxQty: 'Qty per box',
+          lotCartons: 'Total cartons per lot',
+          totalWeight: 'Total weight',
+          lineCartons: 'Line capacity (cartons)',
+          reorderTime: 'Reorder time',
+          feedRate: 'Feeding frequency',
+          lineParts: 'Line capacity (parts)',
+          dimensionsLwh: 'Part size (L * W * H)',
+          rackAddress: 'Rack address',
+          shelfNo: 'Shelf no.',
           qv: 'Q/V',
           direction: 'Side',
           station: 'Station',
@@ -5520,6 +5677,7 @@ export const translations = {
           dimensions: 'Dimensions',
           weight: 'Weight',
           classification: 'Classification',
+          partClass: 'Part class',
           rackCapacity: 'Rack capacity',
           supplier: 'Supplier',
           cartonQty: 'Qty per carton',
@@ -5531,6 +5689,7 @@ export const translations = {
         direction: {
           right: 'Right',
           left: 'Left',
+          both: 'Right and left',
           either: 'Either'
         },
         history: 'Feeding history',
@@ -5565,9 +5724,8 @@ export const translations = {
         iplImportSheetCount: '{n} sheets',
         iplImportPartCount: '{n} BOM lines',
         iplImportSkipped: 'skipped',
-        iplImportRows: '{n} parts'
-      },
-      cartsHint: 'Register carts with max load and doll dimensions for feeding trip planning',
+        iplImportRows: '{n} parts',
+        cartsHint: 'Register carts with max load and doll dimensions for feeding trip planning',
       cartsEmpty: 'No carts yet — add a cart first',
       carts: {
         add: 'Add cart',
@@ -5598,6 +5756,7 @@ export const translations = {
           tripSlots: 'No doll slots left',
           tripDims: 'Does not fit remaining doll slot'
         }
+      }
       },
       equipment: {
         subTabs: { racks: 'Racks', carts: 'Carts' },
@@ -5612,14 +5771,20 @@ export const translations = {
         codeRequired: 'Equipment code is required',
         optional: 'Optional',
         deleteConfirm: 'Deactivate this record?',
+        usageAction: 'Rack parts',
+        usageVolume: 'Volume occupied by the parts',
         cols: {
           code: 'Code',
           name: 'Name',
           capacity: 'Capacity',
+          partCount: 'Part count',
           dimensions: 'Dimensions',
           direction: 'Direction',
           cartType: 'Type',
-          status: 'Status'
+          status: 'Status',
+          lengthMm: 'Length (mm)',
+          widthMm: 'Width (mm)',
+          heightMm: 'Height (mm)'
         },
         status: { active: 'Active', maintenance: 'Maintenance', retired: 'Retired' }
       },
@@ -5942,6 +6107,9 @@ export const translations = {
         summary: {
           title: "Today's summary",
           total: 'Total workers',
+          planned: 'Set headcount',
+          current: 'Current employees',
+          efficiency: 'Attendance efficiency {pct} — (present + late) ÷ technician headcount',
           onSite: 'On site (present + late + permission)',
           footnote: 'On site: {onSite} — away/leave/sick: {away} of {total}',
           detailHint: 'Breakdown by section',
@@ -5955,7 +6123,7 @@ export const translations = {
         },
         report: {
           title: "Today's report",
-          hint: 'Efficiency = (present + late) of the headcount. Managers and engineers stay in their own row even when assigned to a line.',
+          hint: 'Efficiency = (present + late) ÷ the headcount set for the department. With no headcount, it uses registered employees. Managers and engineers stay in their own row even when assigned to a line.',
           loadError: 'Could not load today’s report.',
           group: 'Group',
           headcount: 'Headcount',
@@ -6694,6 +6862,19 @@ export const translations = {
         vinConflictSkip: 'Do not add'
       },
       history: { empty: 'No completed vehicles in the archive yet.' },
+      backup: {
+        action: 'Backup',
+        title: 'Archive backup',
+        question: 'Should this backup remove the data from the program, or only keep a copy?',
+        detail: 'An Excel file of the archive currently on screen will download: {vehicles} vehicles and {lines} records.',
+        copyOnly: 'Copy only',
+        copyAndRemove: 'Copy and remove data',
+        busyCopy: 'Downloading the copy...',
+        busyRemove: 'Copy saved. Removing the data...',
+        removed: 'The archive was removed from the program after the copy was saved ({lines} records).',
+        removeDenied: 'Delete permission is required to remove the data from the program.',
+        exportEmpty: 'There are no visible rows to copy.'
+      },
       cols: {
         vin: 'VIN',
         model: 'Model',
@@ -6857,7 +7038,22 @@ export const translations = {
       deleteTitle: 'Delete employee',
       deleteConfirm: 'Permanently delete «{name}»? This cannot be undone.',
       deleteDone: 'Employee deleted.',
-      tabs: { current: 'Current employees', former: 'Former employees' },
+      tabs: { current: 'Current employees', former: 'Former employees', headcount: 'Workforce headcount' },
+      headcount: {
+        title: 'Workforce headcount',
+        hint: 'Use the job-title icon beside each section and set a count for every title. The parent count applies when its branches are empty. A warning appears when the branches do not add up to the parent.',
+        rolesAction: 'Job-title headcount',
+        conflictTitle: 'Parent and branch headcounts do not match',
+        conflictLine: '{unit} — {role}: parent {parent}, branches {children}',
+        adjustChildren: 'Adjust these sections. A branch change updates the parent. A parent change leaves the sections for you to edit.',
+        department: 'Administration / branch',
+        empty: 'No administrations in the org structure.',
+        registered: 'Registered',
+        count: 'Headcount',
+        saved: 'Workforce headcount saved.',
+        savedLocal: 'Saved on this device. Other users will see it after the database update is applied.',
+        countPh: 'Count'
+      },
       formerSubtitle: 'Permanent departures — resignation, termination, or end of employment.',
       formerEmpty: 'No former employees on record.',
       employmentStatus: {
@@ -6927,6 +7123,8 @@ export const translations = {
       filters: {
         search: 'Search by name or code...',
         role: 'All roles',
+        rolesSelected: '{n} roles',
+        clear: 'Clear',
         orgUnit: 'All placements',
         status: 'All statuses'
       },
@@ -7853,6 +8051,17 @@ export const translations = {
         directionAny: '—',
         directionRight: 'R (right)',
         directionLeft: 'L (left)',
+        directionBoth: 'R/L (both sides)',
+        copyFeeding: 'The same part number already has feeding data on {model}',
+        copyFeedingAction: 'Use the same data',
+        partSection: 'Part data',
+        packingSection: 'Packing data',
+        packingDimsTitle: 'Packing dimensions',
+        packing_length: 'Packing length',
+        packing_width: 'Packing width',
+        packing_height: 'Packing height',
+        packing_volume: 'Packing volume',
+        rackSection: 'Rack data',
         packingSelect: '— Select packing —',
         packingCarton: 'Carton',
         packingBin: 'Bin',
@@ -7868,8 +8077,14 @@ export const translations = {
         part_height: 'Part height',
         part_volume: 'Part volume',
         feeding_method: 'Feeding method',
-        packing: 'Packing',
+        packing: 'Packing method',
         carton_qty: 'Qty per carton',
+        packingAdd: 'Add a packing method',
+        packingAddPh: 'Method name',
+        launch_point: 'Launch point',
+        launchSelect: '— Select launch point —',
+        launchAdd: 'Add a launch point',
+        launchAddPh: 'Point name',
         part_weight: 'Part weight',
         carton_weight: 'Carton weight',
         part_direction: 'Part side',
@@ -7877,7 +8092,13 @@ export const translations = {
         rack_length: 'Rack length',
         rack_width: 'Rack width',
         rack_height: 'Rack height',
-        rack_size: 'Rack volume'
+        rack_size: 'Rack volume',
+        part_class: 'Part class',
+        line_capacity_parts: 'Line capacity (parts)',
+        shelf_no: 'Shelf no.',
+        rack_address: 'Rack address',
+        partDimsTitle: 'Part dimensions',
+        planFigures: 'Lot figures from feeding settings'
       }
     },
     import: {

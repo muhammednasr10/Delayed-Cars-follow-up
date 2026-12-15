@@ -13,6 +13,8 @@ import { DEFAULT_PART_KIND, DEFAULT_SUPPLY_SOURCE } from '../../Utils/bomDefault
 import { partKindPresetOptions, supplySourcePresetOptions } from '../../Utils/bomPresetOptions'
 import { BomModelCardRow } from './BomModelCardRow'
 import { BomModelFeedingModal } from './BomModelFeedingModal'
+import { savePartModelFeedingCard } from '../../services/bomIplService'
+import { iplFeedingHasContent, type BomIplFeedingCard } from '../../Utils/iplBomLogistics'
 import type { Station, VehicleModel } from '../../Types/settings'
 
 type Props = {
@@ -22,8 +24,14 @@ type Props = {
   cards: ModelCardDraft[]
   masterSeed?: Partial<ModelCardDraft>
   showAllVariants?: boolean
+  partId?: string | null
   onFamilyIdsChange: (ids: string[]) => void
   onCardsChange: (cards: ModelCardDraft[]) => void
+}
+
+function feedingFieldCount(card: BomIplFeedingCard | undefined): number {
+  if (!card) return 0
+  return Object.values(card).filter(value => String(value ?? '').trim().length > 0).length
 }
 
 function seedCardFromMaster(partial: Partial<ModelCardDraft>): ModelCardDraft {
@@ -51,6 +59,7 @@ export function BomModelCardsEditor({
   cards,
   masterSeed,
   showAllVariants = false,
+  partId,
   onFamilyIdsChange,
   onCardsChange
 }: Props) {
@@ -85,6 +94,21 @@ export function BomModelCardsEditor({
     [showAllVariants, models, displayedCards]
   )
   const feedingCard = displayedCards.find(c => c.modelId === feedingModelId) ?? null
+  const feedingSuggestion = useMemo(() => {
+    if (!feedingCard || iplFeedingHasContent(feedingCard.feeding)) return null
+    const partNo = feedingCard.part_number.trim().toUpperCase()
+    if (!partNo) return null
+    const donors = displayedCards.filter(
+      card =>
+        card.modelId !== feedingCard.modelId &&
+        card.part_number.trim().toUpperCase() === partNo &&
+        iplFeedingHasContent(card.feeding)
+    )
+    if (donors.length === 0) return null
+    const donor = [...donors].sort((a, b) => feedingFieldCount(b.feeding) - feedingFieldCount(a.feeding))[0]
+    if (!donor?.feeding) return null
+    return { modelName: donor.modelName, card: donor.feeding }
+  }, [displayedCards, feedingCard])
 
   function toggleFamily(id: string, on: boolean) {
     const nextFamilies = on ? [...familyIds, id] : familyIds.filter(x => x !== id)
@@ -183,7 +207,10 @@ export function BomModelCardsEditor({
                 const open = openFamilyIds.includes(group.familyId)
                 const fittedCount = group.cards.filter(c => modelCardFitUi(c) === 'fitted').length
                 return (
-                  <div key={group.familyId} className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950/40">
+                  <div
+                    key={group.familyId}
+                    className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950/40"
+                  >
                     <button
                       type="button"
                       onClick={() => toggleOpenFamily(group.familyId)}
@@ -196,9 +223,7 @@ export function BomModelCardsEditor({
                         <span className="text-[10px] font-bold text-slate-500">
                           {fittedCount}/{group.cards.length}
                         </span>
-                        <ChevronDown
-                          className={`h-4 w-4 text-slate-400 transition ${open ? 'rotate-180' : ''}`}
-                        />
+                        <ChevronDown className={`h-4 w-4 text-slate-400 transition ${open ? 'rotate-180' : ''}`} />
                       </span>
                     </button>
                     {open && <div className="border-t border-slate-800">{renderModelTable(group.cards)}</div>}
@@ -220,10 +245,25 @@ export function BomModelCardsEditor({
         open={Boolean(feedingCard)}
         modelName={feedingCard?.modelName ?? ''}
         value={feedingCard?.feeding}
+        suggestion={feedingSuggestion}
+        qtyPerVehicle={Number(feedingCard?.qty) || 0}
         onClose={() => setFeedingModelId(null)}
-        onApply={feeding => {
+        onApply={async feeding => {
           if (!feedingCard) return
-          patchCard(feedingCard.modelId, { feeding })
+          if (partId) {
+            await savePartModelFeedingCard(
+              partId,
+              {
+                modelId: feedingCard.modelId,
+                modelName: feedingCard.modelName,
+                qty: feedingCard.qty,
+                stationCode: feedingCard.station_code_text,
+                partNumber: feedingCard.part_number
+              },
+              feeding
+            )
+          }
+          patchCard(feedingCard.modelId, { feeding, bom_classification: feeding.part_class })
         }}
       />
     </div>

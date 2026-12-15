@@ -35,6 +35,7 @@ import {
 } from '../config/pageAccess'
 import { useNavigation } from '../Context/NavigationContext'
 import { lineShopNavItems, type LineShopArea } from '../navigation/lineShopNav'
+import { hrTabEntries } from '../navigation/hrTabs'
 import {
   SETTINGS_TAB_ORDER,
   PRODUCTION_AREA_ORDER,
@@ -517,17 +518,17 @@ export function useDepartmentNavPages() {
     [canViewPage, navLoading, navTo, t, tabVisible]
   )
 
+  const hrVisible = navLoading || canViewPage(pagePermForProduction('training'))
   const hrPages = useMemo<NavPageItem[]>(
-    () => [
-      {
-        key: 'employees',
-        label: t('training.tabs.org'),
-        icon: Users,
-        visible: navLoading || canViewPage(pagePermForProduction('training')),
-        onNavigate: () => navTo({ department: 'hr' })
-      }
-    ],
-    [canViewPage, navLoading, navTo, t]
+    () =>
+      hrTabEntries().map(tab => ({
+        key: tab.key,
+        label: t(tab.labelKey),
+        icon: tab.icon,
+        visible: hrVisible,
+        onNavigate: () => navTo({ department: 'hr', hrTab: tab.key })
+      })),
+    [hrVisible, navTo, t]
   )
 
   function pagesForDepartment(dept: DepartmentId): NavPageItem[] {
@@ -582,7 +583,7 @@ export function useDepartmentNavPages() {
       return nav.warehousesTab === pageKey
     }
     if (dept === 'quality') return pageKey === 'notes'
-    if (dept === 'hr') return pageKey === 'employees'
+    if (dept === 'hr') return nav.hrTab === pageKey
     return false
   }
 
@@ -597,6 +598,7 @@ export function useDepartmentNavPages() {
     }
     if (dept === 'production' && parentKey === 'settings') return nav.settingsTab === childKey
     if (dept === 'quality' && parentKey === 'notes') return nav.qualityTab === childKey
+    if (dept === 'warehouses' && parentKey === 'feedingPlan') return nav.warehousesFeedingPlanSubTab === childKey
     if (dept === 'warehouses' && parentKey === 'equipment') return nav.warehousesEquipmentSubTab === childKey
     return false
   }

@@ -14,6 +14,7 @@ import {
   MP_FILTER_UNASSIGNED,
   openVehicleShortageLines,
   uniqueVehicleReps,
+  countVehiclesByField,
   completerNames,
   shortageDurationDays,
   isShortageIssueDone,
@@ -421,6 +422,23 @@ describe('isShortageIssueDone', () => {
     })
     expect(isUniqueIssueDone(done, [done])).toBe(true)
     expect(isUniqueIssueDone(done, [done, open])).toBe(false)
+  })
+})
+
+describe('countVehiclesByField', () => {
+  it('counts each vehicle once per value that appears on its lines', () => {
+    const items = [
+      part({ id: '1', vehicleId: 'v1', vin: '1', modelName: 'T7-PRO', department: 'prod' }),
+      part({ id: '2', vehicleId: 'v1', vin: '1', modelName: 'T7-PRO', department: 'prod' }),
+      part({ id: '3', vehicleId: 'v2', vin: '2', modelName: 'GD', department: 'quality' })
+    ]
+    expect(countVehiclesByField(items, item => item.modelName)).toEqual(
+      new Map([
+        ['T7-PRO', 1],
+        ['GD', 1]
+      ])
+    )
+    expect(countVehiclesByField(items, item => item.department).get('prod')).toBe(1)
   })
 })
 

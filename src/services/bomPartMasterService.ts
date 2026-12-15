@@ -1,24 +1,21 @@
 import type { BomItemCreateInput, BomItemDetail, Part } from '../Types/bom'
 import type { VehicleModel } from '../Types/settings'
-import { bomRowsToModelCards, cardsCanConsolidate, consolidatedPayload, partitionIplModelCards, type ModelCardDraft } from '../Utils/bomModelCards'
+import {
+  bomRowsToModelCards,
+  cardsCanConsolidate,
+  consolidatedPayload,
+  partitionIplModelCards,
+  type ModelCardDraft
+} from '../Utils/bomModelCards'
 import { effectivePartKind, effectiveSupplySource } from '../Utils/bomDefaults'
 import { normalizeBomStationCodeText } from '../Utils/bomStationCode'
 import { iplFeedingHasContent } from '../Utils/iplBomLogistics'
-import {
-  createPartMaster,
-  getPartById,
-  updatePartMaster,
-  type PartMasterInput
-} from './partsService'
-import {
-  client,
-  updateBomItem,
-  createBomItem,
-  fetchBomRowsForPart
-} from './bomCrudService'
+import { createPartMaster, getPartById, updatePartMaster, type PartMasterInput } from './partsService'
+import { client, updateBomItem, createBomItem, fetchBomRowsForPart } from './bomCrudService'
 import {
   ensureBomLineForPart,
   ensureIplNotFittedLine,
+  iplDisplayedBomIds,
   updateBomIplFeedingCard,
   deactivateAllBomItemsForPart
 } from './bomIplService'
@@ -67,11 +64,15 @@ export async function syncPartMasterModelCards(
         applicable_models_text: card.modelName,
         qty_by_model_raw: `${card.modelName}=${card.qty}`,
         needs_review: !stationCode,
-        is_active: true
+        is_active: true,
+        bom_classification: (card.feeding?.part_class || card.bom_classification).trim() || null
       })
       .eq('id', bomId)
     if (error) throw new Error(error.message)
-    if (card.feeding && iplFeedingHasContent(card.feeding)) await updateBomIplFeedingCard([bomId], card.feeding)
+    if (card.feeding && iplFeedingHasContent(card.feeding)) {
+      const shown = iplDisplayedBomIds(await fetchBomRowsForPart(partId), card.modelName)
+      await updateBomIplFeedingCard(shown.length > 0 ? shown : [bomId], card.feeding)
+    }
   }
 
   for (const card of notFittedCards) {

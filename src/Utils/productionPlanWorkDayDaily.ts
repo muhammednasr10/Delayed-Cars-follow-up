@@ -43,6 +43,37 @@ export function previousIsoDate(iso: string): string {
   return `${year}-${month}-${day}`
 }
 
+/** اليوم خلص لما تاريخه قبل النهاردة. النهاردة لسه شغالة. */
+export function isWorkDateFinished(workDate: string, today: string): boolean {
+  return workDate < today
+}
+
+export type WeekendOffMode = 'friday' | 'friday_saturday'
+
+/** 0 الأحد … 5 الجمعة … 6 السبت، بتوقيت محلي عشان متتأثرش باختلاف المنطقة. */
+export function weekdayOfIso(iso: string): number {
+  return new Date(`${iso}T12:00:00`).getDay()
+}
+
+export function isWeekendOffDay(workDate: string, weekend: WeekendOffMode): boolean {
+  const weekday = weekdayOfIso(workDate)
+  if (weekday === 5) return true
+  return weekend === 'friday_saturday' && weekday === 6
+}
+
+/** ساعات العمل الفعلية: صفر لحد ما اليوم يخلص، وبعدها الفعلية أو ساعات الخطة. */
+export function countedActualHours(
+  row: Pick<ProductionPlanWorkDayRow, 'workDate' | 'dayType' | 'plannedHours' | 'actualHours' | 'workDespiteVacation'>,
+  today: string
+): number {
+  if (!isWorkDateFinished(row.workDate, today)) return 0
+  if (row.dayType === 'work' || row.dayType === 'overtime') {
+    return row.actualHours > 0 ? row.actualHours : row.plannedHours
+  }
+  if (resolveWorkDespiteVacation(row)) return row.actualHours
+  return 0
+}
+
 /** آخر يوم خلص. النهاردة لسه شغالة فما تتحسبش ضمن الأيام المنقضية. */
 export function completedWorkThroughDate(year: number, month: number, today: string): string {
   const throughToday = monthThroughDate(year, month, today)
@@ -86,6 +117,49 @@ export function elapsedWorkTotals(
 export function availableDaysFromRows(rows: Pick<ProductionPlanWorkDayRow, 'dayType'>[]): number {
   const { workingDays, overtimeDays } = countDayTypes(rows)
   return workingDays + overtimeDays
+}
+
+/** يملأ الشهر: ساعات الخطة لأيام العمل، والجمعة أو الجمعة والسبت أجازة. */
+export function applyMonthWorkDefaults<T extends ProductionPlanWorkDayRow>(
+  rows: T[],
+  plannedHours: number,
+  weekend: WeekendOffMode,
+  today: string
+): T[] {
+  const hours = Math.max(0, plannedHours)
+  return rows.map(row => {
+    if (isWeekendOffDay(row.workDate, weekend)) {
+      return { ...row, dayType: 'vacation' as const, plannedHours: 0, actualHours: 0, workDespiteVacation: false }
+    }
+    return {
+      ...row,
+      dayType: 'work' as const,
+      plannedHours: hours,
+      actualHours: isWorkDateFinished(row.workDate, today) ? hours : 0,
+      workDespiteVacation: false
+    }
+  })
+}
+
+export function inferWeekendOffMode(rows: Pick<ProductionPlanWorkDayRow, 'workDate' | 'dayType'>[]): WeekendOffMode {
+  const fridays = rows.filter(row => weekdayOfIso(row.workDate) === 5)
+  const saturdays = rows.filter(row => weekdayOfIso(row.workDate) === 6)
+  const off = (row: Pick<ProductionPlanWorkDayRow, 'dayType'>) =>
+    row.dayType === 'vacation' || row.dayType === 'factory_vacation'
+  const fridayOff = fridays.length > 0 && fridays.every(off)
+  const saturdayOff = saturdays.length > 0 && saturdays.every(off)
+  if (fridayOff && !saturdayOff) return 'friday'
+  return 'friday_saturday'
+}
+
+export function inferMonthPlannedHours(rows: Pick<ProductionPlanWorkDayRow, 'dayType' | 'plannedHours'>[]): number {
+  const hours = rows
+    .filter(row => (row.dayType === 'work' || row.dayType === 'overtime') && row.plannedHours > 0)
+    .map(row => row.plannedHours)
+  if (hours.length === 0) return DEFAULT_PLANNED_WORK_HOURS
+  const counts = new Map<number, number>()
+  for (const value of hours) counts.set(value, (counts.get(value) ?? 0) + 1)
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0]
 }
 
 export function totalPlannedHoursFromRows(rows: Pick<ProductionPlanWorkDayRow, 'plannedHours'>[]): number {

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useAppPeriod } from '../Context/AppPeriodContext'
+import { dateInPeriod, monthsInPeriod } from '../Utils/appPeriod'
 import { localTodayIso } from '../Utils/planningDailyTracking'
 import { buildMonthWorkDayRows } from '../Utils/productionPlanWorkDayDaily'
 import { monthLineEfficiencies } from '../Utils/productivityEfficiency'
@@ -8,12 +10,10 @@ import { getProductionPlanWorkDaysMonth, sumProductivityByDate } from '../servic
 import { getProductionPlanWorkDays } from '../services/productionPlanWorkDaysService'
 import type { ProductionArea } from '../Types/navigation'
 
-function currentYm(): { year: number; month: number } {
-  const d = new Date()
-  return { year: d.getFullYear(), month: d.getMonth() + 1 }
-}
-
 export function useProductivityMonthCounts(refreshKey = 0, area: ProductionArea = 'assembly') {
+  const period = useAppPeriod()
+  const year = period.year
+  const month = period.month
   const [entryVehicles, setEntryVehicles] = useState(0)
   const [exitVehicles, setExitVehicles] = useState(0)
   const [entryEfficiency, setEntryEfficiency] = useState<number | null>(null)
@@ -22,25 +22,27 @@ export function useProductivityMonthCounts(refreshKey = 0, area: ProductionArea 
 
   useEffect(() => {
     let cancelled = false
-    const { year, month } = currentYm()
     setLoading(true)
 
+    const months = monthsInPeriod(period)
     void Promise.all([
-      getEntryProductivityMonth(year, month, area),
-      getExitProductivityMonth(year, month, area),
+      Promise.all(months.map(item => getEntryProductivityMonth(item.year, item.month, area))),
+      Promise.all(months.map(item => getExitProductivityMonth(item.year, item.month, area))),
       getProductionPlanWorkDaysMonth(year, month).catch(() => []),
       getProductionPlanWorkDays(year, month).catch(() => null)
     ])
-      .then(([entryRows, exitRows, workDayRows, workConfig]) => {
+      .then(([entryLists, exitLists, workDayRows, workConfig]) => {
         if (cancelled) return
 
-        setEntryVehicles(entryRows.reduce((sum, row) => sum + row.quantity, 0))
-        setExitVehicles(exitRows.reduce((sum, row) => sum + row.quantity, 0))
+        const entryScoped = entryLists.flat().filter(row => dateInPeriod(row.workDate, period))
+        const exitScoped = exitLists.flat().filter(row => dateInPeriod(row.workDate, period))
+        setEntryVehicles(entryScoped.reduce((sum, row) => sum + row.quantity, 0))
+        setExitVehicles(exitScoped.reduce((sum, row) => sum + row.quantity, 0))
 
         const lineJph = workConfig?.lineJph ?? 0
         const calendar = buildMonthWorkDayRows(year, month, workDayRows)
-        const entryByDate = sumProductivityByDate(entryRows)
-        const exitByDate = sumProductivityByDate(exitRows)
+        const entryByDate = sumProductivityByDate(entryScoped)
+        const exitByDate = sumProductivityByDate(exitScoped)
         const efficiencies = monthLineEfficiencies(calendar, lineJph, entryByDate, exitByDate, year, month, localTodayIso())
         setEntryEfficiency(efficiencies.entry)
         setExitEfficiency(efficiencies.exit)
@@ -60,7 +62,7 @@ export function useProductivityMonthCounts(refreshKey = 0, area: ProductionArea 
     return () => {
       cancelled = true
     }
-  }, [refreshKey, area])
+  }, [refreshKey, area, year, month, period])
 
   return { entryVehicles, exitVehicles, entryEfficiency, exitEfficiency, loading }
 }

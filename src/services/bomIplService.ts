@@ -1,9 +1,5 @@
 import type { BomItemDetail, BomItemUpdateInput, Part } from '../Types/bom'
-import {
-  iplFeedingHasContent,
-  type BomIplLogisticsInput,
-  type BomIplFeedingCard
-} from '../Utils/iplBomLogistics'
+import type { BomIplLogisticsInput, BomIplFeedingCard } from '../Utils/iplBomLogistics'
 import { normalizePartNumber } from '../Utils/partNumberNormalize'
 import { normalizeBomStationCodeText } from '../Utils/bomStationCode'
 import {
@@ -14,11 +10,8 @@ import {
   mergePartToBomItem,
   pendingBomItemId
 } from '../Utils/iplModelParts'
-import { listPartMastersLite } from './partsService'
-import {
-  bomRowAppliesToModel,
-  parseApplicableModelNames
-} from '../Utils/bomQtyByModel'
+import { getPartById, listPartMastersLite } from './partsService'
+import { bomRowAppliesToModel, parseApplicableModelNames } from '../Utils/bomQtyByModel'
 import {
   bomRowAssignedToIplModel,
   IPL_NOT_FITTED_PN,
@@ -35,9 +28,11 @@ import {
   IPL_CORE_LOGISTICS_FIELDS,
   IPL_OPTIONAL_LOGISTICS_FIELDS,
   updateBomItem,
-  deleteBomItem
+  deleteBomItem,
+  getBomItemsForPartIds,
+  fetchBomRowsForPart
 } from './bomCrudService'
-import { getBomItemsForPartIds } from './bomCrudService'
+import { mergeFeedingCardRaw } from './feedingCardRaw'
 
 export async function updateBomGroupIplLogistics(itemIds: string[], logistics: BomIplLogisticsInput): Promise<void> {
   const realIds = itemIds.filter(id => id && !isPendingBomItemId(id))
@@ -53,17 +48,62 @@ export async function updateBomIplFeedingCard(itemIds: string[], card: BomIplFee
   if (realIds.length === 0) return
   const payload = {
     ...logisticsPayload(card),
-    stopper_type: card.stopper_type
+    stopper_type: card.stopper_type,
+    bom_classification: card.part_class.trim() || null
   }
   const { error } = await client().from('bom_items').update(payload).in('id', realIds)
   if (error) throw new Error(error.message)
 
   const extra = pickLogisticsFields(card, IPL_OPTIONAL_LOGISTICS_FIELDS, true)
-  if (Object.keys(extra).length === 0) return
-  const extraRes = await client().from('bom_items').update(extra).in('id', realIds)
-  if (extraRes.error && !isMissingColumnError(extraRes.error.message)) {
-    throw new Error(extraRes.error.message)
+  if (Object.keys(extra).length > 0) {
+    const extraRes = await client().from('bom_items').update(extra).in('id', realIds)
+    if (extraRes.error && !isMissingColumnError(extraRes.error.message)) {
+      throw new Error(extraRes.error.message)
+    }
   }
+
+  await mergeFeedingCardRaw(realIds, card)
+  invalidateIplBomCache()
+}
+
+/** Same line the IPL model screen and the feeding plan show for this part. */
+export function iplDisplayedBomIds(rows: BomItemDetail[], modelName: string): string[] {
+  const target = modelName.trim().toUpperCase()
+  const byLine = new Map<string, BomItemDetail>()
+  for (const row of rows) {
+    if (row.is_active === false) continue
+    if (!bomRowAssignedToIplModel(row, modelName)) continue
+    if (!row.id || isPendingBomItemId(row.id)) continue
+    const station = (row.station_code_text ?? '').trim().toUpperCase() || '_'
+    const existing = byLine.get(`${row.part_id}|${station}`)
+    if (!existing || row.vehicle_model_name?.trim().toUpperCase() === target) {
+      byLine.set(`${row.part_id}|${station}`, row)
+    }
+  }
+  return [...byLine.values()].map(row => row.id)
+}
+
+/** Write the feeding card onto the BOM line this model actually displays. */
+export async function savePartModelFeedingCard(
+  partId: string,
+  model: { modelId: string; modelName: string; qty: string; stationCode: string; partNumber: string },
+  card: BomIplFeedingCard
+): Promise<void> {
+  const rows = await fetchBomRowsForPart(partId)
+  let ids = iplDisplayedBomIds(rows, model.modelName)
+  if (ids.length === 0) {
+    const qty = Number(model.qty)
+    if (!(qty > 0)) return
+    const part = await getPartById(partId)
+    if (!part) throw new Error('Part not found')
+    ids = [
+      await ensureBomLineForPart(part, model.modelName, model.modelId, model.stationCode, {
+        quantity: qty,
+        part_number: model.partNumber
+      })
+    ]
+  }
+  await updateBomIplFeedingCard(ids, card)
 }
 
 export async function updateIplModelLine(
@@ -95,10 +135,7 @@ export async function updateIplModelLine(
   const hasRealBom = Boolean(existing?.id && !isPendingBomItemId(existing.id))
 
   const existingDisplayPn = existing ? iplDisplayPartNumber(existing.part_number) : ''
-  const realPn =
-    updates.part_number !== undefined
-      ? iplDisplayPartNumber(updates.part_number)
-      : existingDisplayPn
+  const realPn = updates.part_number !== undefined ? iplDisplayPartNumber(updates.part_number) : existingDisplayPn
   const nextQty =
     updates.quantity != null && Number.isFinite(updates.quantity) && updates.quantity > 0
       ? updates.quantity
@@ -111,13 +148,10 @@ export async function updateIplModelLine(
     if (nextQty == null) {
       return pendingBomItemId(part.id)
     }
-    return ensureBomLineForPart(
-      part,
-      modelName,
-      vehicleModelId,
-      updates.stationCode ?? part.common_station,
-      { quantity: nextQty, part_number: realPn }
-    )
+    return ensureBomLineForPart(part, modelName, vehicleModelId, updates.stationCode ?? part.common_station, {
+      quantity: nextQty,
+      part_number: realPn
+    })
   }
 
   const bomId = existing!.id
@@ -249,10 +283,7 @@ async function loadFullIplSource(): Promise<IplBomSource> {
   return { allBom, masters }
 }
 
-export async function fetchIplBomAndMasters(
-  search?: string,
-  opts?: { force?: boolean }
-): Promise<IplBomSource> {
+export async function fetchIplBomAndMasters(search?: string, opts?: { force?: boolean }): Promise<IplBomSource> {
   const query = search?.trim()
   if (!query) {
     if (!opts?.force && fullIplSource) return fullIplSource
@@ -482,11 +513,7 @@ export async function deactivateBomItemsForPartModel(partId: string, modelName: 
 }
 
 export async function deactivateAllBomItemsForPart(partId: string): Promise<void> {
-  const { data, error } = await client()
-    .from('bom_items')
-    .select('id')
-    .eq('part_id', partId)
-    .eq('is_active', true)
+  const { data, error } = await client().from('bom_items').select('id').eq('part_id', partId).eq('is_active', true)
   if (error) throw new Error(error.message)
   for (const row of data ?? []) {
     await deleteBomItem(row.id as string)

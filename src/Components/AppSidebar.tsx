@@ -6,6 +6,8 @@ import {
   Home,
   LayoutGrid,
   Package,
+  Route,
+  TableProperties,
   Settings,
   ShoppingCart,
   Truck,
@@ -36,7 +38,7 @@ import type { DepartmentId, EngineeringPage, ProductionPage } from '../Types/nav
 import { SETTINGS_TAB_ORDER, PRODUCTION_AREA_ORDER, BOM_TAB_ORDER, bomTabPermissionKey } from '../Types/navigation'
 import { useDepartmentNavPages } from '../hooks/useDepartmentNavPages'
 
-type PageChild = { key: string; label: string; onClick: () => void; visible?: boolean }
+type PageChild = { key: string; label: string; onClick: () => void; visible?: boolean; icon?: LucideIcon }
 
 type SidebarPage = {
   key: string
@@ -97,7 +99,8 @@ export function AppSidebar() {
     onNavigate: () => sidebarNav({ department: 'production', productionPage: 'overview' })
   }
 
-  const { externalRepairPages, externalRepairModulePages, dmPages, isPageActive } = useDepartmentNavPages()
+  const { externalRepairPages, externalRepairModulePages, dmPages, hrPages: hrNavPages, isPageActive } =
+    useDepartmentNavPages()
 
   const productionAreaPages: SidebarPage[] = PRODUCTION_AREA_ORDER.map(key => ({
     key,
@@ -357,18 +360,20 @@ export function AppSidebar() {
     return !nav.showProfile && nav.department === 'quality'
   }
 
-  function isHrActive(_key: string) {
-    return !nav.showProfile && nav.department === 'hr'
+  function isHrActive(key: string) {
+    return !nav.showProfile && nav.department === 'hr' && nav.hrTab === key
   }
 
-  const hrPages: SidebarPage[] = [
-    {
-      key: 'employees',
-      label: t('training.tabs.org'),
-      visible: canViewHr,
-      onNavigate: () => sidebarNav({ department: 'hr' })
+  const hrPages: SidebarPage[] = hrNavPages.map(page => ({
+    key: page.key,
+    label: page.label,
+    icon: page.icon,
+    visible: canViewHr,
+    onNavigate: () => {
+      page.onNavigate()
+      nav.setSidebarOpen(false)
     }
-  ]
+  }))
 
   const qualityPages: SidebarPage[] = [
     {
@@ -405,7 +410,38 @@ export function AppSidebar() {
       icon: CalendarDays,
       visible: navLoading || canViewPage(pagePermForWarehouses('feeding')),
       onNavigate: () =>
-        sidebarNav({ department: 'warehouses', warehousesTab: 'feeding', warehousesFeedingSubTab: 'plan' })
+        sidebarNav({
+          department: 'warehouses',
+          warehousesTab: 'feeding',
+          warehousesFeedingSubTab: 'plan',
+          warehousesFeedingPlanSubTab: 'ipl'
+        }),
+      children: [
+        {
+          key: 'ipl',
+          label: t('warehouses.feeding.planSubTabs.ipl'),
+          icon: TableProperties,
+          onClick: () =>
+            sidebarNav({
+              department: 'warehouses',
+              warehousesTab: 'feeding',
+              warehousesFeedingSubTab: 'plan',
+              warehousesFeedingPlanSubTab: 'ipl'
+            })
+        },
+        {
+          key: 'trips',
+          label: t('warehouses.feeding.planSubTabs.trips'),
+          icon: Route,
+          onClick: () =>
+            sidebarNav({
+              department: 'warehouses',
+              warehousesTab: 'feeding',
+              warehousesFeedingSubTab: 'plan',
+              warehousesFeedingPlanSubTab: 'trips'
+            })
+        }
+      ]
     },
     {
       key: 'feedingActual',
@@ -422,12 +458,22 @@ export function AppSidebar() {
       visible: navLoading || canViewPage(pagePermForWarehouses('equipment')),
       onNavigate: () =>
         sidebarNav({ department: 'warehouses', warehousesTab: 'equipment', warehousesEquipmentSubTab: 'racks' }, true),
-      children: (['racks', 'carts'] as const).map(key => ({
-        key,
-        label: t(`warehouses.equipment.subTabs.${key}`),
-        onClick: () =>
-          sidebarNav({ department: 'warehouses', warehousesTab: 'equipment', warehousesEquipmentSubTab: key })
-      }))
+      children: [
+        {
+          key: 'racks',
+          label: t('warehouses.equipment.subTabs.racks'),
+          icon: LayoutGrid,
+          onClick: () =>
+            sidebarNav({ department: 'warehouses', warehousesTab: 'equipment', warehousesEquipmentSubTab: 'racks' })
+        },
+        {
+          key: 'carts',
+          label: t('warehouses.equipment.subTabs.carts'),
+          icon: ShoppingCart,
+          onClick: () =>
+            sidebarNav({ department: 'warehouses', warehousesTab: 'equipment', warehousesEquipmentSubTab: 'carts' })
+        }
+      ]
     }
   ]
 

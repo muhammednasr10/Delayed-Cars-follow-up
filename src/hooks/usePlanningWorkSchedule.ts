@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useAppPeriod } from '../Context/AppPeriodContext'
 import { getProductionPlanWorkDays } from '../services/productionPlanWorkDaysService'
 import {
   DEFAULT_SHIFT_HOURS,
@@ -10,11 +11,6 @@ import { DEFAULT_KANBAN_SCENARIO, type KanbanCalculationBasis, type KanbanScenar
 
 const FALLBACK_JPH = 10
 
-function currentYm(): { year: number; month: number } {
-  const d = new Date()
-  return { year: d.getFullYear(), month: d.getMonth() + 1 }
-}
-
 type PlanningSchedule = {
   jph: number
   shiftStart: string
@@ -24,13 +20,13 @@ type PlanningSchedule = {
 }
 
 export function usePlanningWorkSchedule(): PlanningSchedule {
+  const period = useAppPeriod()
   const [jph, setJph] = useState(0)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     let cancelled = false
-    const { year, month } = currentYm()
-    void getProductionPlanWorkDays(year, month)
+    void getProductionPlanWorkDays(period.year, period.month)
       .then(cfg => {
         if (!cancelled) setJph(cfg?.lineJph ?? 0)
       })
@@ -43,7 +39,7 @@ export function usePlanningWorkSchedule(): PlanningSchedule {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [period.year, period.month])
 
   const shiftStart = DEFAULT_WORK_SHIFT_START
   const shiftEnd = DEFAULT_WORK_SHIFT_END

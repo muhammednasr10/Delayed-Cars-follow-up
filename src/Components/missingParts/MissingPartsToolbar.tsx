@@ -36,7 +36,6 @@ type Props = {
   searchPool: MissingPartDetail[]
   filters: MissingPartFilters
   onFiltersChange: (patch: Partial<MissingPartFilters>) => void
-  modelOptions: string[]
   orgUnits: FactoryOrgUnit[]
   reasons: MpLookupOption[]
   canReport: boolean
@@ -67,7 +66,6 @@ export function MissingPartsToolbar({
   searchPool,
   filters,
   onFiltersChange,
-  modelOptions,
   orgUnits,
   reasons,
   canReport,
@@ -281,7 +279,6 @@ export function MissingPartsToolbar({
         searchPool={searchPool}
         filters={filters}
         onFiltersChange={onFiltersChange}
-        modelOptions={modelOptions}
         orgUnits={orgUnits}
         reasons={reasons}
       />

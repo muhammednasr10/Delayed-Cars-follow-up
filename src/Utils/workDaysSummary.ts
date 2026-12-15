@@ -2,7 +2,12 @@ import type { ProductionPlanWorkDayEdit } from '../Types/productionPlanWorkDayDa
 import { allocateDailyPlan } from './planningDailyTracking'
 import { planDayDeficit } from './planDayDeficit'
 import { assemblyDeficitForCompletedDays } from './productivityEfficiency'
-import { completedWorkThroughDate, elapsedWorkTotals, resolveLaborAttendanceEfficiency } from './productionPlanWorkDayDaily'
+import {
+  completedWorkThroughDate,
+  countedActualHours,
+  elapsedWorkTotals,
+  resolveLaborAttendanceEfficiency
+} from './productionPlanWorkDayDaily'
 
 export type WorkDayDisplayRow = ProductionPlanWorkDayEdit & {
   dailyPlan: number
@@ -63,7 +68,7 @@ export function summarizeWorkDays(
   const elapsed = elapsedWorkTotals(rows, throughDate)
   return {
     plannedHours: sumRows(rows, row => row.plannedHours),
-    actualHours: sumRows(rows, row => row.actualHours),
+    actualHours: Math.round(sumRows(rows, row => countedActualHours(row, today)) * 10) / 10,
     laborAttendanceEfficiency:
       efficiencyValues.length > 0
         ? Math.round(efficiencyValues.reduce((sum, value) => sum + value, 0) / efficiencyValues.length)

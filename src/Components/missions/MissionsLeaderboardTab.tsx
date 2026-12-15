@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Medal, RefreshCcw, Trophy } from 'lucide-react'
+import { useAppPeriod } from '../../Context/AppPeriodContext'
 import { useLang } from '../../i18n/LanguageContext'
 import { useEmployees } from '../../hooks/useEmployees'
-import { inputCls } from '../FormField'
 import { getTeamMissions } from '../../services/missionService'
 import { isMissionSchemaMissing } from '../../Utils/missionDisplay'
 import { MissionListAlerts } from './MissionStatPills'
@@ -10,11 +10,6 @@ import { computeMissionLeaderboard } from '../../Utils/missionLeaderboard'
 import { missionHasAssignee, missionVisibleToManager } from '../../Utils/missionPeople'
 import { useMyOrgScope } from '../../hooks/useMyOrgScope'
 import type { MissionLeaderboardRow } from '../../Types/mission'
-
-function currentYm() {
-  const d = new Date()
-  return { year: d.getFullYear(), month: d.getMonth() + 1 }
-}
 
 const podiumTones = [
   'border-amber-400/50 bg-gradient-to-b from-amber-500/25 to-amber-500/5 text-amber-100',
@@ -30,17 +25,13 @@ const medalIcons = [
 
 export function MissionsLeaderboardTab() {
   const { t } = useLang()
+  const period = useAppPeriod()
   const { employees } = useEmployees()
   const { employeeId, canViewAllMissions, subordinateIds } = useMyOrgScope(employees)
-  const init = currentYm()
-  const [year, setYear] = useState(init.year)
-  const [month, setMonth] = useState(init.month)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [setupRequired, setSetupRequired] = useState(false)
   const [rows, setRows] = useState<MissionLeaderboardRow[]>([])
-
-  const monthValue = `${year}-${String(month).padStart(2, '0')}`
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -56,7 +47,7 @@ export function MissionsLeaderboardTab() {
               missionVisibleToManager(m.assigneeIds, subordinateIds)
             )
           })
-      setRows(computeMissionLeaderboard(scoped, employees, year, month))
+      setRows(computeMissionLeaderboard(scoped, employees, period.from, period.to))
       setSetupRequired(false)
     } catch (e) {
       const msg = e instanceof Error ? e.message : t('common.error')
@@ -66,7 +57,7 @@ export function MissionsLeaderboardTab() {
     } finally {
       setLoading(false)
     }
-  }, [canViewAllMissions, employeeId, employees, month, subordinateIds, t, year])
+  }, [canViewAllMissions, employeeId, employees, period.from, period.to, subordinateIds, t])
 
   useEffect(() => {
     void load()
@@ -88,18 +79,6 @@ export function MissionsLeaderboardTab() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="month"
-            className={inputCls()}
-            value={monthValue}
-            onChange={e => {
-              const [y, m] = e.target.value.split('-').map(Number)
-              if (y && m) {
-                setYear(y)
-                setMonth(m)
-              }
-            }}
-          />
           <button
             type="button"
             onClick={() => void load()}

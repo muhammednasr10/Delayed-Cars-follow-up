@@ -4,6 +4,7 @@ import type { VehicleModel } from '../Types/settings'
 import {
   buildDailyDetailSheetRows,
   buildDailyShortageExcelSheets,
+  sameChassisMerges,
   buildFamilyCountSummaryBlock,
   delayDaysAsOf,
   formatDailyReportDate,
@@ -235,6 +236,13 @@ describe('daily shortage excel layout', () => {
     expect(sheets[2]?.rows[1]?.[0]).toBe('1002')
     expect(sheets[2]?.rows[1]?.[6]).toBe(7)
     expect(sheets[2]?.rows[2]?.[6]).toBe(7)
+    expect(sheets[2]?.merges).toEqual(
+      expect.arrayContaining([
+        { r1: 1, c1: 0, r2: 2, c2: 0 },
+        { r1: 1, c1: 6, r2: 2, c2: 6 }
+      ])
+    )
+    expect(sheets[2]?.merges?.some(merge => merge.c1 === 3)).toBe(false)
     expect(sheets[3]?.rows[0]?.slice(-2)).toEqual(['عدد أيام التأخير', 'تاريخ الإنتهاء المتوقع'])
     expect(sheets[3]?.rows.length).toBe(3)
     const currentByVin = new Map(sheets[3]!.rows.slice(1).map(row => [row[0], row]))
@@ -242,5 +250,19 @@ describe('daily shortage excel layout', () => {
     expect(currentByVin.get('1003')?.[7]).toBe('')
     expect(currentByVin.get('1004')?.[6]).toBe(3)
     expect(currentByVin.get('1004')?.[7]).toBe('')
+  })
+
+  it('merges one chassis across its lines and leaves differing columns split', () => {
+    const rows = [
+      ['رقم الشاسيه', 'الموديل', 'اللون', 'السبب', 'القسم المتسبب'],
+      ['3133', 'T8L7', 'فضي', 'بدون اقصام امامي', 'الانتاج'],
+      ['3133', 'T8L7', 'فضي', 'بدون اقصام خلفي', 'المخازن'],
+      ['3159', 'T8L7', 'فضي', 'بدون كراسي', 'الانتاج']
+    ]
+    expect(sameChassisMerges(rows)).toEqual([
+      { r1: 1, c1: 0, r2: 2, c2: 0 },
+      { r1: 1, c1: 1, r2: 2, c2: 1 },
+      { r1: 1, c1: 2, r2: 2, c2: 2 }
+    ])
   })
 })

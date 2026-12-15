@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Building2, CalendarClock, Car, ShieldAlert } from 'lucide-react'
+import { useAppPeriod } from '../../Context/AppPeriodContext'
 import { useVehicles } from '../../Context/VehiclesContext'
 import { useCanAccessSettings } from '../../hooks/useCanAccessSettings'
 import { useLang } from '../../i18n/LanguageContext'
@@ -22,6 +23,7 @@ export function ProductionDashboard({ deptRefreshKey = 0 }: Props) {
   const { canAccess: canAccessSettings } = useCanAccessSettings()
   const { departments } = useMpLookups()
   const { t, dir, lang } = useLang()
+  const period = useAppPeriod()
   const [deptCounts, setDeptCounts] = useState<DepartmentVehicleCount[]>([])
   const [deptLoading, setDeptLoading] = useState(false)
   const [attendanceLeaders, setAttendanceLeaders] = useState<AttendanceIssueLeader[]>([])
@@ -53,10 +55,9 @@ export function ProductionDashboard({ deptRefreshKey = 0 }: Props) {
 
   async function loadAttendanceReport() {
     if (setupRequired) return
-    const d = new Date()
     setAttendanceLoading(true)
     try {
-      setAttendanceLeaders(await getTopAttendanceIssues(d.getFullYear(), d.getMonth() + 1, 10))
+      setAttendanceLeaders(await getTopAttendanceIssues(period.year, period.month, 10))
     } catch {
       setAttendanceLeaders([])
     } finally {
@@ -67,7 +68,7 @@ export function ProductionDashboard({ deptRefreshKey = 0 }: Props) {
   useEffect(() => {
     void loadDeptReport()
     void loadAttendanceReport()
-  }, [setupRequired, deptRefreshKey])
+  }, [setupRequired, deptRefreshKey, period.year, period.month])
 
   if (setupRequired) return null
 

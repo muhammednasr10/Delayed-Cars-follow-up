@@ -9,8 +9,8 @@ import { useOpenedMissionSearch } from '../../hooks/useOpenedMissionSearch'
 import { useMissionRespond } from '../../hooks/useMissionRespond'
 import { useMissionWatches } from '../../hooks/useMissionWatches'
 import { useTeamMissions } from '../../hooks/useTeamMissions'
-import { useNavigation } from '../../Context/NavigationContext'
 import { InternalQualityStudyModal } from '../internalQuality/InternalQualityStudyModal'
+import { MissionWatchCards } from './MissionWatchCards'
 import { MissionsFilterBar } from './MissionsFilterBar'
 import { MissionListAlerts, MissionStatPills } from './MissionStatPills'
 import { MissionListModals } from './MissionListModals'
@@ -36,7 +36,6 @@ import {
   nextStudyCounter
 } from '../../Utils/internalQualityStudy'
 import type { InternalQualityIssue, InternalQualityStudyPatch } from '../../Types/internalQuality'
-import type { MissionAutoRouteEvent } from '../../Types/missionAutoRoute'
 import type { MissionStatus, TeamMission } from '../../Types/mission'
 
 type Props = {
@@ -45,44 +44,13 @@ type Props = {
   openedSearchKey?: number
 }
 
-const WATCH_TONE: Record<MissionAutoRouteEvent, string> = {
-  missing_part_vehicle: 'text-red-300',
-  scratch: 'text-rose-300',
-  damaged_part: 'text-orange-300',
-  internal_quality: 'text-violet-300',
-  external_quality: 'text-emerald-300'
-}
-
-function watchDestination(event: MissionAutoRouteEvent) {
-  const shared = { showGlobalHome: false as const, showProfile: false as const }
-  if (event === 'scratch') {
-    return { ...shared, department: 'production' as const, productionArea: 'assembly' as const, productionPage: 'scratches' as const }
-  }
-  if (event === 'damaged_part') {
-    return { ...shared, department: 'production' as const, productionArea: 'dm' as const, productionPage: 'damagedParts' as const }
-  }
-  if (event === 'internal_quality') {
-    return {
-      ...shared,
-      department: 'production' as const,
-      productionArea: 'internalQuality' as const,
-      productionPage: 'internalQuality' as const
-    }
-  }
-  if (event === 'external_quality') {
-    return { ...shared, department: 'quality' as const, qualityTab: 'record' as const }
-  }
-  return { ...shared, department: 'production' as const, productionArea: 'assembly' as const, productionPage: 'missing' as const }
-}
-
 export function MissionsMyTab({ onChanged, openedSearch, openedSearchKey = 0 }: Props) {
   const { t } = useLang()
-  const nav = useNavigation()
   const { profile } = useAuth()
   const { employees } = useEmployees()
   const { assignableEmployees, canAssignMissions } = useMyOrgScope(employees)
   const employeeId = profile?.employee_id ?? null
-  const missionWatches = useMissionWatches(employeeId)
+  const missionWatches = useMissionWatches({ employeeIds: employeeId ? [employeeId] : [] })
   const assignableEmployeesNoSelf = useMemo(
     () => (employeeId ? assignableEmployees.filter(e => e.id !== employeeId) : assignableEmployees),
     [assignableEmployees, employeeId]
@@ -317,29 +285,7 @@ export function MissionsMyTab({ onChanged, openedSearch, openedSearchKey = 0 }: 
         </button>
       </div>
 
-      {missionWatches.length > 0 && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {missionWatches.map(card => (
-            <button
-              key={card.event}
-              type="button"
-              onClick={() => nav.navigate(watchDestination(card.event))}
-              className="card-industrial flex w-full items-center justify-between gap-4 p-4 text-start transition hover:bg-slate-800/50"
-            >
-              <div>
-                <p className="text-base font-black text-white">{t(`missions.my.watches.${card.event}.title`)}</p>
-                <p className="mt-1 text-sm text-slate-400">{t(`missions.my.watches.${card.event}.hint`)}</p>
-                <p className={`mt-2 text-xs font-bold ${WATCH_TONE[card.event]}`}>
-                  {t('missions.my.shortageWatchOpen')}
-                </p>
-              </div>
-              <p className={`text-4xl font-black tabular-nums ${WATCH_TONE[card.event]}`}>
-                {card.loading ? '…' : card.count}
-              </p>
-            </button>
-          ))}
-        </div>
-      )}
+      <MissionWatchCards cards={missionWatches} />
 
       <MissionStatPills stats={stats} />
 

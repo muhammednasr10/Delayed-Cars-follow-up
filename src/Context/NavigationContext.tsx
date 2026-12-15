@@ -16,9 +16,11 @@ import type {
   TrainingTab,
   WarehousesTab,
   WarehousesFeedingSubTab,
+  WarehousesFeedingPlanSubTab,
   WarehousesEquipmentSubTab,
   QualityTab,
-  WorkerProfileTab
+  WorkerProfileTab,
+  HrTab
 } from '../Types/navigation'
 import {
   ATTENDANCE_SUB_TABS,
@@ -50,8 +52,10 @@ type NavState = {
   planScope: PlanScope
   warehousesTab: WarehousesTab
   warehousesFeedingSubTab: WarehousesFeedingSubTab
+  warehousesFeedingPlanSubTab: WarehousesFeedingPlanSubTab
   warehousesEquipmentSubTab: WarehousesEquipmentSubTab
   qualityTab: QualityTab
+  hrTab: HrTab
   workerProfileTab: WorkerProfileTab
   /** قسم فرعي تحت الإصلاح الخارجي (من هيكل الإعدادات). */
   externalRepairSectionId: string | null
@@ -81,8 +85,10 @@ export type NavigatePatch = Partial<
     | 'planScope'
     | 'warehousesTab'
     | 'warehousesFeedingSubTab'
+    | 'warehousesFeedingPlanSubTab'
     | 'warehousesEquipmentSubTab'
     | 'qualityTab'
+    | 'hrTab'
     | 'workerProfileTab'
     | 'externalRepairSectionId'
   >
@@ -109,8 +115,10 @@ type NavigationContextValue = NavState & {
   setPlanScope: (scope: PlanScope) => void
   setWarehousesTab: (tab: WarehousesTab) => void
   setWarehousesFeedingSubTab: (tab: WarehousesFeedingSubTab) => void
+  setWarehousesFeedingPlanSubTab: (tab: WarehousesFeedingPlanSubTab) => void
   setWarehousesEquipmentSubTab: (tab: WarehousesEquipmentSubTab) => void
   setQualityTab: (tab: QualityTab) => void
+  setHrTab: (tab: HrTab) => void
   setWorkerProfileTab: (tab: WorkerProfileTab) => void
   setSidebarOpen: (open: boolean) => void
   navigate: (patch: NavigatePatch) => void
@@ -128,6 +136,7 @@ function normalizeProductivityTab(tab: string | undefined): ProductivityTab {
   return initialState.productivityTab
 }
 const PLANNING_TABS: PlanningTab[] = ['plan', 'workDays', 'tracking', 'orders']
+const HR_TABS: HrTab[] = ['current', 'former', 'headcount']
 
 const initialState: NavState = {
   department: 'production',
@@ -150,8 +159,10 @@ const initialState: NavState = {
   planScope: 'monthly',
   warehousesTab: 'home',
   warehousesFeedingSubTab: 'plan',
+  warehousesFeedingPlanSubTab: 'ipl',
   warehousesEquipmentSubTab: 'racks',
   qualityTab: 'record',
+  hrTab: 'current',
   workerProfileTab: 'data',
   externalRepairSectionId: null,
   sidebarOpen: false
@@ -173,6 +184,7 @@ function loadNavState(): NavState {
     const productivityTab = PRODUCTIVITY_TABS.includes(parsed.productivityTab as ProductivityTab)
       ? (parsed.productivityTab as ProductivityTab)
       : normalizeProductivityTab(parsed.productivityTab)
+    const hrTab = HR_TABS.includes(parsed.hrTab as HrTab) ? (parsed.hrTab as HrTab) : initialState.hrTab
     const planningTab = PLANNING_TABS.includes(parsed.planningTab as PlanningTab)
       ? (parsed.planningTab as PlanningTab)
       : (legacyToPlanning ?? initialState.planningTab)
@@ -194,6 +206,9 @@ function loadNavState(): NavState {
       ? (parsed.settingsStationsSubTab as SettingsStationsSubTab)
       : initialState.settingsStationsSubTab
 
+    const feedingPlanSubTab: WarehousesFeedingPlanSubTab =
+      parsed.warehousesFeedingPlanSubTab === 'trips' ? 'trips' : 'ipl'
+
     const lineBalancingTab = LINE_BALANCING_TAB_ORDER.includes(parsed.lineBalancingTab as LineBalancingTab)
       ? (parsed.lineBalancingTab as LineBalancingTab)
       : initialState.lineBalancingTab
@@ -205,6 +220,7 @@ function loadNavState(): NavState {
       lineBalancingTab,
       productivityTab,
       planningTab,
+      hrTab,
       planScope,
       profileTab,
       attendanceSubTab: ATTENDANCE_SUB_TABS.includes(parsed.attendanceSubTab as AttendanceSubTab)
@@ -212,6 +228,7 @@ function loadNavState(): NavState {
         : initialState.attendanceSubTab,
       settingsTab,
       settingsStationsSubTab,
+      warehousesFeedingPlanSubTab: feedingPlanSubTab,
       ...(legacyToPlanning
         ? { department: 'planning' as const, planningTab: legacyToPlanning, showGlobalHome: false }
         : {}),
@@ -263,7 +280,8 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
         patch.planningTab != null ||
         patch.planScope != null ||
         patch.warehousesTab != null ||
-        patch.qualityTab != null
+        patch.qualityTab != null ||
+        patch.hrTab != null
       const next = {
         ...prev,
         ...patch,
@@ -306,6 +324,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
         ...(changed && department === 'planning' ? { planningTab: 'plan' as const, planScope: 'monthly' as const } : {}),
         ...(changed && department === 'warehouses' ? { warehousesTab: 'home' as const } : {}),
         ...(changed && department === 'quality' ? { qualityTab: 'record' as const } : {}),
+        ...(changed && department === 'hr' ? { hrTab: 'current' as const } : {}),
         sidebarOpen: keepSidebarOpen ? prev.sidebarOpen : false
       }
     })
@@ -350,9 +369,12 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       setPlanScope: planScope => setState(prev => ({ ...prev, planScope, planningTab: 'plan' })),
       setWarehousesTab: warehousesTab => setState(prev => ({ ...prev, warehousesTab })),
       setWarehousesFeedingSubTab: warehousesFeedingSubTab => setState(prev => ({ ...prev, warehousesFeedingSubTab })),
+      setWarehousesFeedingPlanSubTab: warehousesFeedingPlanSubTab =>
+        setState(prev => ({ ...prev, warehousesFeedingPlanSubTab })),
       setWarehousesEquipmentSubTab: warehousesEquipmentSubTab =>
         setState(prev => ({ ...prev, warehousesEquipmentSubTab })),
       setQualityTab: qualityTab => setState(prev => ({ ...prev, qualityTab })),
+      setHrTab: hrTab => setState(prev => ({ ...prev, hrTab, department: 'hr', showProfile: false, showGlobalHome: false })),
       setWorkerProfileTab: workerProfileTab => setState(prev => ({ ...prev, workerProfileTab })),
       setSidebarOpen: sidebarOpen => setState(prev => ({ ...prev, sidebarOpen })),
       navigate

@@ -7,11 +7,20 @@ function sanitizeFilename(name: string): string {
   return name.replace(/[<>:"/\\|?*]+/g, '_').trim() || 'export'
 }
 
+/** دمج خلايا من صفر، شامل الطرفين. */
+export type ExcelCellMerge = {
+  r1: number
+  c1: number
+  r2: number
+  c2: number
+}
+
 export type ExcelSheet = {
   name: string
   rows: Array<Array<string | number>>
   /** صفوف العناوين (من صفر). بدونها أول صف في كل جدول يبقى عنوان. */
   headerRows?: number[]
+  merges?: ExcelCellMerge[]
 }
 
 function excelSheetName(name: string, used: Set<string>): string {
@@ -164,8 +173,23 @@ function sheetDimension(rows: Array<Array<string | number>>): string {
   return `A1:${columnLetter(width - 1)}${lastRow}`
 }
 
+function mergeCovers(merges: ExcelCellMerge[], row: number, col: number): boolean {
+  return merges.some(
+    merge => row >= merge.r1 && row <= merge.r2 && col >= merge.c1 && col <= merge.c2 && (row !== merge.r1 || col !== merge.c1)
+  )
+}
+
+function mergeCellsXml(merges: ExcelCellMerge[]): string {
+  if (merges.length === 0) return ''
+  const cells = merges
+    .map(merge => `<mergeCell ref="${columnLetter(merge.c1)}${merge.r1 + 1}:${columnLetter(merge.c2)}${merge.r2 + 1}"/>`)
+    .join('')
+  return `<mergeCells count="${merges.length}">${cells}</mergeCells>`
+}
+
 export function excelWorksheetXml(sheet: ExcelSheet, strings = new Map<string, number>()): string {
   const rows = sheet.rows.length > 0 ? sheet.rows : [['']]
+  const merges = sheet.merges ?? []
   const blocks = excelTableBlocks(rows)
   const headers = headerRowSet(rows, sheet.headerRows)
   const widths = columnWidths(rows)
@@ -179,8 +203,9 @@ export function excelWorksheetXml(sheet: ExcelSheet, strings = new Map<string, n
       if (!block) return `<row r="${rowIndex + 1}"/>`
       const style = headers.has(rowIndex) ? STYLE_HEADER : STYLE_BODY
       const cells = Array.from({ length: block.width }, (_, colIndex) => {
-        const value = row[colIndex] ?? ''
         const ref = `${columnLetter(colIndex)}${rowIndex + 1}`
+        if (mergeCovers(merges, rowIndex, colIndex)) return `<c r="${ref}" s="${style}"/>`
+        const value = row[colIndex] ?? ''
         if (typeof value === 'number' && Number.isFinite(value)) {
           return `<c r="${ref}" s="${style}"><v>${value}</v></c>`
         }
@@ -200,6 +225,7 @@ export function excelWorksheetXml(sheet: ExcelSheet, strings = new Map<string, n
   <sheetFormatPr defaultRowHeight="18"/>
   <cols>${cols}</cols>
   <sheetData>${body}</sheetData>
+  ${mergeCellsXml(merges)}
 </worksheet>`
 }
 

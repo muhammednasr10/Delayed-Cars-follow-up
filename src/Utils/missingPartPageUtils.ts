@@ -31,6 +31,22 @@ export function countVehiclesWithUnassignedField(
   return missing.size
 }
 
+/** Distinct vehicles per non-empty field value. */
+export function countVehiclesByField(
+  items: MissingPartDetail[],
+  field: (item: MissingPartDetail) => string | null | undefined
+): Map<string, number> {
+  const vehicles = new Map<string, Set<string>>()
+  for (const item of items) {
+    const key = field(item)?.trim()
+    if (!key) continue
+    const ids = vehicles.get(key) ?? new Set<string>()
+    ids.add(item.vehicleId)
+    vehicles.set(key, ids)
+  }
+  return new Map([...vehicles].map(([key, ids]) => [key, ids.size]))
+}
+
 function matchesReasonFilter(rowReason: string | null | undefined, filterReasons: string[]): boolean {
   if (filterReasons.length === 0) return true
   const wantsUnassigned = filterReasons.includes(MP_FILTER_UNASSIGNED)

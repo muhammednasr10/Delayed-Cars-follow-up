@@ -1,11 +1,13 @@
 import { inputCls } from '../FormField'
 import { useWorkDaysData, delayReasonKey, formatDayLabel, formatEfficiency } from '../../hooks/useWorkDaysData'
 import { PLAN_DAY_TYPES, type PlanDayType } from '../../Types/productionPlanWorkDayDaily'
+import { localTodayIso } from '../../Utils/planningDailyTracking'
 import {
   computeProductivityLostCars,
   dayTypeBadgeClass,
   isActualHoursLocked,
   isVacationOrFactoryHoliday,
+  isWorkDateFinished,
   resolveLaborAttendanceEfficiency,
   resolveWorkDespiteVacation
 } from '../../Utils/productionPlanWorkDayDaily'
@@ -31,6 +33,7 @@ function formatLostCars(productivity: number): string {
 
 export function WorkDaysMonthTable({ data: h }: { data: Data }) {
   const { t, lang, isWorkDaysOnly, canEditRows } = h
+  const today = localTodayIso()
 
   return (
     <>
@@ -71,9 +74,11 @@ export function WorkDaysMonthTable({ data: h }: { data: Data }) {
             )}
           </thead>
           <tbody className="divide-y divide-slate-800">
-            {h.displayRows.map((row, index) => {
+            {h.displayRows.map(row => {
+              const index = h.rows.findIndex(item => item.workDate === row.workDate)
               const plannedHoursLocked = isVacationOrFactoryHoliday(row.dayType)
-              const actualHoursLocked = isActualHoursLocked(row)
+              const dayFinished = isWorkDateFinished(row.workDate, today)
+              const actualHoursLocked = isActualHoursLocked(row) || !dayFinished
               const attendanceEfficiency = resolveLaborAttendanceEfficiency(row)
               const vacationWorkEnabled = resolveWorkDespiteVacation(row)
               return (
@@ -125,7 +130,7 @@ export function WorkDaysMonthTable({ data: h }: { data: Data }) {
                             </label>
                           )}
                           {actualHoursLocked ? (
-                            <span className="text-slate-500">—</span>
+                            <span className="text-slate-500" title={!dayFinished ? t('productionOrders.workDaysTab.defaults.actualPending') : undefined}>—</span>
                           ) : (
                             <input
                               type="number"

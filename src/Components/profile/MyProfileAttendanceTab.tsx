@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
+import { useAppPeriod } from '../../Context/AppPeriodContext'
+import { dateInPeriod } from '../../Utils/appPeriod'
 import { useAuth } from '../../Context/AuthContext'
 import { useLang } from '../../i18n/LanguageContext'
 import {
@@ -18,10 +20,10 @@ type Props = {
 export function MyProfileAttendanceTab({ employeeId: employeeIdProp, employeeName }: Props = {}) {
   const { t, lang } = useLang()
   const { profile } = useAuth()
+  const period = useAppPeriod()
+  const year = period.year
+  const month = period.month
   const employeeId = employeeIdProp ?? profile?.employee_id ?? null
-  const now = new Date()
-  const [year, setYear] = useState(now.getFullYear())
-  const [month, setMonth] = useState(now.getMonth() + 1)
   const [rows, setRows] = useState<AttendanceDayEdit[]>([])
   const [summary, setSummary] = useState<EmployeeAttendanceSummary | null>(null)
   const [loading, setLoading] = useState(false)
@@ -59,9 +61,7 @@ export function MyProfileAttendanceTab({ employeeId: employeeIdProp, employeeNam
   }, [summary])
 
   function shiftMonth(delta: number) {
-    const d = new Date(year, month - 1 + delta, 1)
-    setYear(d.getFullYear())
-    setMonth(d.getMonth() + 1)
+    period.shiftMonth(delta)
   }
 
   const monthLabel = new Date(year, month - 1, 1).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', {
@@ -128,7 +128,7 @@ export function MyProfileAttendanceTab({ employeeId: employeeIdProp, employeeNam
             </thead>
             <tbody>
               {rows
-                .filter(r => r.workDate <= today)
+                .filter(r => r.workDate <= today && dateInPeriod(r.workDate, period))
                 .map(r => (
                   <tr key={r.workDate} className="border-t border-slate-800/80">
                     <td className="px-3 py-2 font-mono text-slate-300" dir="ltr">

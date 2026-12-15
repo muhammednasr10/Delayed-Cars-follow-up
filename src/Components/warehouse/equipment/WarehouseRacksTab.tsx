@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react'
-import { LayoutGrid } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Boxes, LayoutGrid } from 'lucide-react'
 import { useLang } from '../../../i18n/LanguageContext'
 import { Modal } from '../../Modal'
 import { ConfirmDialog } from '../../ConfirmDialog'
@@ -10,14 +10,18 @@ import {
   getWarehouseRacks,
   updateWarehouseRack
 } from '../../../services/warehouseEquipmentService'
+import { countFeedingPartsByRack, type RackFeedingUsage } from '../../../services/iplFeedingPartsService'
 import type { Warehouse, WarehouseEquipmentStatus, WarehouseRack } from '../../../Types/warehouse'
 import type { Station } from '../../../Types/settings'
-import { equipmentTd, equipmentTh, parseOptionalNumber } from './equipmentUi'
+import { EQUIPMENT_STATUSES, equipmentTd, equipmentTh, parseOptionalNumber } from './equipmentUi'
 import { useEquipmentListState } from './useEquipmentListState'
 import { WarehouseEquipmentSectionHeader } from './WarehouseEquipmentSectionHeader'
 import { WarehouseEquipmentListCard } from './WarehouseEquipmentListCard'
 import { WarehouseEquipmentRowActions } from './WarehouseEquipmentRowActions'
-import { WarehouseEquipmentCommonFields, WarehouseEquipmentModalFooter } from './WarehouseEquipmentFormFields'
+import { WarehouseEquipmentModalFooter } from './WarehouseEquipmentFormFields'
+
+const rackTh = `${equipmentTh} !text-center`
+const rackTd = `${equipmentTd} text-center`
 
 type Props = {
   warehouses: Warehouse[]
@@ -54,6 +58,12 @@ const emptyForm = (): FormState => ({
   notes: ''
 })
 
+function formatVolumeM3(value: number): string {
+  if (!(value > 0)) return '0'
+  if (value < 0.0001) return value.toPrecision(3)
+  return value.toFixed(4).replace(/\.?0+$/, '') || '0'
+}
+
 function filterRack(row: WarehouseRack, q: string) {
   return (
     row.code.toLowerCase().includes(q) ||
@@ -62,7 +72,7 @@ function filterRack(row: WarehouseRack, q: string) {
   )
 }
 
-export function WarehouseRacksTab({ warehouses, stations, canManage, notify }: Props) {
+export function WarehouseRacksTab({ stations, canManage, notify }: Props) {
   const { t } = useLang()
   const [formOpen, setFormOpen] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
@@ -71,6 +81,20 @@ export function WarehouseRacksTab({ warehouses, stations, canManage, notify }: P
   const loadRows = useCallback(() => getWarehouseRacks(), [])
   const { loading, search, setSearch, filtered, busy, setBusy, deleteId, setDeleteId, load, runDelete } =
     useEquipmentListState({ loadRows, filterRow: filterRack, notify })
+  const [partUsage, setPartUsage] = useState<Record<string, RackFeedingUsage>>({})
+  const [usageRack, setUsageRack] = useState<WarehouseRack | null>(null)
+
+  const reloadPartCounts = useCallback(async () => {
+    try {
+      setPartUsage(await countFeedingPartsByRack())
+    } catch {
+      setPartUsage({})
+    }
+  }, [])
+
+  useEffect(() => {
+    void reloadPartCounts()
+  }, [reloadPartCounts])
 
   function patchForm(patch: Partial<FormState>) {
     setForm(f => ({ ...f, ...patch }))
@@ -78,7 +102,7 @@ export function WarehouseRacksTab({ warehouses, stations, canManage, notify }: P
 
   function openCreate() {
     setEditId(null)
-    setForm({ ...emptyForm(), warehouseId: warehouses[0]?.id ?? '' })
+    setForm(emptyForm())
     setFormOpen(true)
   }
 
@@ -108,10 +132,10 @@ export function WarehouseRacksTab({ warehouses, stations, canManage, notify }: P
     setBusy(true)
     try {
       const payload = {
-        warehouseId: form.warehouseId || null,
+        warehouseId: null,
         stationId: form.stationId || null,
         code: form.code,
-        name: form.name || null,
+        name: null,
         capacity: form.capacity || null,
         lengthMm: parseOptionalNumber(form.lengthMm),
         widthMm: parseOptionalNumber(form.widthMm),
@@ -124,7 +148,7 @@ export function WarehouseRacksTab({ warehouses, stations, canManage, notify }: P
       else await createWarehouseRack(payload)
       notify(t(editId ? 'settings.updated' : 'settings.added'))
       setFormOpen(false)
-      await load()
+      await Promise.all([load(), reloadPartCounts()])
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.error'), true)
     } finally {
@@ -140,7 +164,7 @@ export function WarehouseRacksTab({ warehouses, stations, canManage, notify }: P
         title={t('warehouses.equipment.subTabs.racks')}
         hint={t('warehouses.equipment.racksHint')}
         canManage={canManage}
-        onRefresh={() => void load()}
+        onRefresh={() => void Promise.all([load(), reloadPartCounts()])}
         onAdd={openCreate}
         search={search}
         onSearch={setSearch}
@@ -158,47 +182,80 @@ export function WarehouseRacksTab({ warehouses, stations, canManage, notify }: P
           <table className="w-full min-w-[720px]">
             <thead>
               <tr className="border-b border-slate-800">
-                <th className={equipmentTh}>{t('warehouses.equipment.cols.code')}</th>
-                <th className={equipmentTh}>{t('warehouses.equipment.cols.name')}</th>
-                <th className={equipmentTh}>{t('warehouses.stock.warehouse')}</th>
-                <th className={equipmentTh}>{t('warehouses.feeding.station')}</th>
-                <th className={equipmentTh}>{t('warehouses.equipment.cols.capacity')}</th>
-                <th className={equipmentTh}>{t('warehouses.equipment.cols.dimensions')}</th>
-                <th className={equipmentTh}>{t('warehouses.equipment.cols.status')}</th>
-                {canManage && <th className={equipmentTh}>{t('common.actions')}</th>}
+                <th className={rackTh}>{t('warehouses.equipment.cols.code')}</th>
+                <th className={rackTh}>{t('warehouses.feeding.station')}</th>
+                <th className={rackTh}>{t('warehouses.equipment.cols.capacity')}</th>
+                <th className={rackTh}>{t('warehouses.equipment.cols.partCount')}</th>
+                <th className={rackTh}>{t('warehouses.equipment.cols.dimensions')}</th>
+                <th className={rackTh}>{t('warehouses.equipment.cols.status')}</th>
+                <th className={rackTh}>{t('common.actions')}</th>
               </tr>
             </thead>
             <tbody>
               {filtered.map(row => (
                 <tr key={row.id} className="border-b border-slate-800/60 hover:bg-slate-900/40">
-                  <td className={`${equipmentTd} font-mono text-cyan-200`} dir="ltr">
+                  <td className={`${rackTd} font-mono text-cyan-200`} dir="ltr">
                     {row.code}
                   </td>
-                  <td className={equipmentTd}>{row.name || '—'}</td>
-                  <td className={equipmentTd}>
-                    {row.warehouseCode ? `${row.warehouseCode} — ${row.warehouseName}` : '—'}
-                  </td>
-                  <td className={equipmentTd} dir="ltr">
+                  <td className={rackTd} dir="ltr">
                     {row.stationNumber ? `${row.stationNumber}${row.stationName ? ` — ${row.stationName}` : ''}` : '—'}
                   </td>
-                  <td className={equipmentTd}>{row.capacity || '—'}</td>
-                  <td className={equipmentTd} dir="ltr">
+                  <td className={rackTd}>{row.capacity || '—'}</td>
+                  <td className={`${rackTd} font-black text-cyan-100`}>
+                    {partUsage[row.code.trim().toUpperCase()]?.partCount ?? 0}
+                  </td>
+                  <td className={rackTd} dir="ltr">
                     {row.lengthMm || row.widthMm || row.heightMm
                       ? `${row.lengthMm ?? '—'}×${row.widthMm ?? '—'}×${row.heightMm ?? '—'}`
                       : '—'}
                   </td>
-                  <td className={equipmentTd}>{t(`warehouses.equipment.status.${row.status}`)}</td>
-                  {canManage && (
-                    <td className={equipmentTd}>
-                      <WarehouseEquipmentRowActions onEdit={() => openEdit(row)} onDelete={() => setDeleteId(row.id)} />
-                    </td>
-                  )}
+                  <td className={rackTd}>{t(`warehouses.equipment.status.${row.status}`)}</td>
+                  <td className={rackTd}>
+                    <div className="flex items-center justify-center gap-1">
+                      <button
+                        type="button"
+                        title={t('warehouses.equipment.usageAction')}
+                        onClick={() => setUsageRack(row)}
+                        className="rounded-lg bg-cyan-500/15 p-2 text-cyan-200 hover:bg-cyan-500/25"
+                      >
+                        <Boxes className="h-4 w-4" />
+                      </button>
+                      {canManage && (
+                        <WarehouseEquipmentRowActions onEdit={() => openEdit(row)} onDelete={() => setDeleteId(row.id)} />
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </WarehouseEquipmentListCard>
+
+      <Modal
+        open={Boolean(usageRack)}
+        title={usageRack?.code ?? ''}
+        subtitle={t('warehouses.equipment.usageAction')}
+        icon={<Boxes className="h-5 w-5" />}
+        onClose={() => setUsageRack(null)}
+        maxWidthClass="max-w-md"
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3 text-center">
+            <p className="text-xs font-bold text-slate-500">{t('warehouses.equipment.cols.partCount')}</p>
+            <p className="mt-1 text-2xl font-black text-cyan-100">
+              {usageRack ? (partUsage[usageRack.code.trim().toUpperCase()]?.partCount ?? 0) : 0}
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3 text-center">
+            <p className="text-xs font-bold text-slate-500">{t('warehouses.equipment.usageVolume')}</p>
+            <p className="mt-1 text-2xl font-black text-cyan-100" dir="ltr">
+              {formatVolumeM3(usageRack ? (partUsage[usageRack.code.trim().toUpperCase()]?.volumeM3 ?? 0) : 0)}{' '}
+              {t('bom.iplLogistics.unitM3')}
+            </p>
+          </div>
+        </div>
+      </Modal>
 
       <Modal
         open={formOpen}
@@ -210,69 +267,108 @@ export function WarehouseRacksTab({ warehouses, stations, canManage, notify }: P
           <WarehouseEquipmentModalFooter busy={busy} onCancel={() => setFormOpen(false)} onSave={() => void submit()} />
         }
       >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <WarehouseEquipmentCommonFields
-            code={form.code}
-            name={form.name}
-            warehouseId={form.warehouseId}
-            capacity={form.capacity}
-            status={form.status}
-            notes={form.notes}
-            warehouses={warehouses}
-            onChange={patch => patchForm(patch)}
-          />
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className="mb-1 block text-xs text-slate-500">{t('warehouses.equipment.cols.code')} *</span>
+              <input
+                className={inputCls()}
+                value={form.code}
+                onChange={e => patchForm({ code: e.target.value })}
+                dir="ltr"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs text-slate-500">{t('warehouses.equipment.cols.status')}</span>
+              <select
+                className={inputCls()}
+                value={form.status}
+                onChange={e => patchForm({ status: e.target.value as FormState['status'] })}
+              >
+                {EQUIPMENT_STATUSES.map(status => (
+                  <option key={status} value={status}>
+                    {t(`warehouses.equipment.status.${status}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs text-slate-500">{t('warehouses.feeding.station')}</span>
+              <select
+                className={inputCls()}
+                value={form.stationId}
+                onChange={e => patchForm({ stationId: e.target.value })}
+              >
+                <option value="">{t('warehouses.equipment.optional')}</option>
+                {stations.map(s => (
+                  <option key={s.id} value={s.id}>
+                    {s.station_number} — {s.station_name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs text-slate-500">{t('warehouses.equipment.cols.direction')}</span>
+              <input
+                className={inputCls()}
+                value={form.direction}
+                onChange={e => patchForm({ direction: e.target.value })}
+                placeholder="ي / ش"
+              />
+            </label>
+          </div>
+
+          <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-3">
+            <p className="mb-2 text-xs font-black text-cyan-200">{t('warehouses.equipment.cols.dimensions')}</p>
+            <div className="grid grid-cols-3 gap-3">
+              <label className="block">
+                <span className="mb-1 block text-xs text-slate-500">{t('warehouses.equipment.cols.lengthMm')}</span>
+                <input
+                  type="number"
+                  className={inputCls()}
+                  value={form.lengthMm}
+                  onChange={e => patchForm({ lengthMm: e.target.value })}
+                  dir="ltr"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs text-slate-500">{t('warehouses.equipment.cols.widthMm')}</span>
+                <input
+                  type="number"
+                  className={inputCls()}
+                  value={form.widthMm}
+                  onChange={e => patchForm({ widthMm: e.target.value })}
+                  dir="ltr"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs text-slate-500">{t('warehouses.equipment.cols.heightMm')}</span>
+                <input
+                  type="number"
+                  className={inputCls()}
+                  value={form.heightMm}
+                  onChange={e => patchForm({ heightMm: e.target.value })}
+                  dir="ltr"
+                />
+              </label>
+            </div>
+          </div>
+
           <label className="block">
-            <span className="mb-1 block text-xs text-slate-500">{t('warehouses.feeding.station')}</span>
-            <select
-              className={inputCls()}
-              value={form.stationId}
-              onChange={e => patchForm({ stationId: e.target.value })}
-            >
-              <option value="">{t('warehouses.equipment.optional')}</option>
-              {stations.map(s => (
-                <option key={s.id} value={s.id}>
-                  {s.station_number} — {s.station_name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs text-slate-500">{t('warehouses.equipment.cols.direction')}</span>
+            <span className="mb-1 block text-xs text-slate-500">{t('warehouses.equipment.cols.capacity')}</span>
             <input
               className={inputCls()}
-              value={form.direction}
-              onChange={e => patchForm({ direction: e.target.value })}
-              placeholder="ي / ش"
+              value={form.capacity}
+              onChange={e => patchForm({ capacity: e.target.value })}
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs text-slate-500">L (mm)</span>
-            <input
-              type="number"
+            <span className="mb-1 block text-xs text-slate-500">{t('common.notes')}</span>
+            <textarea
               className={inputCls()}
-              value={form.lengthMm}
-              onChange={e => patchForm({ lengthMm: e.target.value })}
-              dir="ltr"
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs text-slate-500">W (mm)</span>
-            <input
-              type="number"
-              className={inputCls()}
-              value={form.widthMm}
-              onChange={e => patchForm({ widthMm: e.target.value })}
-              dir="ltr"
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs text-slate-500">H (mm)</span>
-            <input
-              type="number"
-              className={inputCls()}
-              value={form.heightMm}
-              onChange={e => patchForm({ heightMm: e.target.value })}
-              dir="ltr"
+              rows={2}
+              value={form.notes}
+              onChange={e => patchForm({ notes: e.target.value })}
             />
           </label>
         </div>

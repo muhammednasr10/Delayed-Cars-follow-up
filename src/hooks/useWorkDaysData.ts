@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useAppPeriod } from '../Context/AppPeriodContext'
+import { dateInPeriod } from '../Utils/appPeriod'
 import { useCanManageProduction } from './useCanManageProduction'
 import { useLang } from '../i18n/LanguageContext'
 import type { ProductionPlanWorkDayEdit, ProductionPlanWorkDayRow } from '../Types/productionPlanWorkDayDaily'
 import {
+  applyMonthWorkDefaults,
   availableDaysFromRows,
   buildMonthWorkDayRows,
   mergeProductivityIntoRows,
-  mergeStopsIntoRows
+  mergeStopsIntoRows,
+  type WeekendOffMode
 } from '../Utils/productionPlanWorkDayDaily'
 import {
   bulkUpsertProductionPlanWorkDays,
@@ -33,11 +37,6 @@ import type { EntryProductivityDay } from '../Types/entryProductivity'
 import type { VehicleModel } from '../Types/settings'
 import type { ProductionLineStop } from '../Types/productionStop'
 
-function currentYm(): { year: number; month: number } {
-  const d = new Date()
-  return { year: d.getFullYear(), month: d.getMonth() + 1 }
-}
-
 export function useWorkDaysData(
   onAvailableDaysChange: ((count: number) => void) | undefined,
   variant: 'workDays' | 'summary'
@@ -49,9 +48,9 @@ export function useWorkDaysData(
   const canManageProduction = useCanManageProduction()
   const canEditRows = canManageProduction && isWorkDaysOnly
 
-  const init = currentYm()
-  const [year, setYear] = useState(init.year)
-  const [month, setMonth] = useState(init.month)
+  const period = useAppPeriod()
+  const year = period.year
+  const month = period.month
   const [rows, setRows] = useState<ProductionPlanWorkDayEdit[]>([])
   const [entryRecords, setEntryRecords] = useState<EntryProductivityDay[]>([])
   const [exitRecords, setExitRecords] = useState<EntryProductivityDay[]>([])
@@ -198,6 +197,28 @@ export function useWorkDaysData(
     void persistRow(row)
   }
 
+  async function applyMonthDefaults(plannedHours: number, weekend: WeekendOffMode): Promise<boolean> {
+    if (!canEditRows || rows.length === 0) return false
+    for (const timer of saveTimersRef.current.values()) clearTimeout(timer)
+    saveTimersRef.current.clear()
+    const next = applyMonthWorkDefaults(rows, plannedHours, weekend, localTodayIso())
+    setSaving(true)
+    setError('')
+    try {
+      await bulkUpsertProductionPlanWorkDays(next)
+      setRows(next)
+      onAvailableDaysChange?.(availableDaysFromRows(next))
+      setSuccess(t('productionOrders.workDaysTab.saved'))
+      window.setTimeout(() => setSuccess(''), 2000)
+      return true
+    } catch (e) {
+      setError(formatAuthApiError(e instanceof Error ? e.message : t('common.error')))
+      return false
+    } finally {
+      setSaving(false)
+    }
+  }
+
   function patchRow(index: number, patch: Partial<ProductionPlanWorkDayEdit>) {
     setRows(prev => {
       const next = prev.map((row, i) => (i === index ? applyWorkDayPatch(row, patch) : row))
@@ -217,7 +238,11 @@ export function useWorkDaysData(
     return buildModelProductivityBreakdown(entryRecords, exitRecords, productivityModels, workDate, repairRecords)
   }
 
-  const displayRows = useMemo(() => withDailyDeficits(rows, monthlyPlan), [rows, monthlyPlan])
+  const displayRows = useMemo(() => {
+    const withDeficits = withDailyDeficits(rows, monthlyPlan)
+    if (period.mode !== 'range') return withDeficits
+    return withDeficits.filter(row => dateInPeriod(row.workDate, period))
+  }, [rows, monthlyPlan, period])
 
   const totals = useMemo(
     () => summarizeWorkDays(displayRows, lineJph, year, month, localTodayIso()),
@@ -227,12 +252,12 @@ export function useWorkDaysData(
   const workDaysExportRows = useMemo(
     () =>
       buildWorkDaysExportRows(
-        rows,
+        period.mode === 'range' ? rows.filter(row => dateInPeriod(row.workDate, period)) : rows,
         d => formatDayLabel(d, lang),
         dayType => t(`productionOrders.workDaysTab.dayTypes.${dayType}`),
         formatEfficiency
       ),
-    [rows, lang, t]
+    [rows, lang, t, period]
   )
 
   return {
@@ -242,9 +267,7 @@ export function useWorkDaysData(
     canEditRows,
     canManageProduction,
     year,
-    setYear,
     month,
-    setMonth,
     rows,
     monthValue,
     availableDays,
@@ -263,6 +286,7 @@ export function useWorkDaysData(
     totals,
     patchRow,
     flushSaveRow,
+    applyMonthDefaults,
     workDaysExportRows
   }
 }

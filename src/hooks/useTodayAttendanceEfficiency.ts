@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { profileIsAdmin, useAuth } from '../Context/AuthContext'
 import {
-  computeDailyAttendanceEfficiency,
   countPresentToday,
   countTodayAttendanceByStatus,
   getAttendanceDaysForDate,
@@ -9,8 +8,10 @@ import {
 } from '../services/attendanceService'
 import { EMPTY_TODAY_STATUS_COUNTS, type TodayAttendanceStatusCounts } from '../Utils/attendanceHubStats'
 import { getProductionPlanDayType } from '../services/productionPlanWorkDayDailyService'
+import { getAttendanceHeadcounts } from '../services/attendanceHeadcountService'
 import { getEmployees } from '../services/employeesService'
 import { getFactoryOrgUnits } from '../services/factoryOrgService'
+import { attendanceEfficiencyPct, plannedRoleDenominator, resolveHeadcountDenominator } from '../Utils/attendanceHeadcount'
 import { filterAssemblyWorkforce } from '../Utils/assemblyWorkforce'
 import { filterAssemblyWorkforceForViewer } from '../Utils/assemblySupervisorScope'
 
@@ -27,18 +28,16 @@ export function useTodayAttendanceEfficiency(refreshKey = 0) {
   useEffect(() => {
     let cancelled = false
     const today = localTodayIso()
-    const d = new Date()
-    const year = d.getFullYear()
-    const month = d.getMonth() + 1
 
     setLoading(true)
     void Promise.all([
       getEmployees(),
       getFactoryOrgUnits({ includeInactive: true }),
       getAttendanceDaysForDate(today),
-      getProductionPlanDayType(today)
+      getProductionPlanDayType(today),
+      getAttendanceHeadcounts()
     ])
-      .then(([employees, orgUnits, days, planDayType]) => {
+      .then(([employees, orgUnits, days, planDayType, planned]) => {
         if (cancelled) return
         const assemblyEmployees = filterAssemblyWorkforceForViewer(
           filterAssemblyWorkforce(employees, orgUnits).filter(e => e.isActive),
@@ -53,11 +52,27 @@ export function useTodayAttendanceEfficiency(refreshKey = 0) {
           workDate: record.workDate,
           status: record.status
         }))
-        const planDayByDate = new Map(planDayType ? [[today, planDayType]] : [])
-        const effMap = computeDailyAttendanceEfficiency(activeIds, year, month, dayRecords, today, planDayByDate)
-        setEfficiency(effMap.get(today) ?? null)
-        setPresentTodayCount(countPresentToday(activeIds, dayRecords, today, planDayType))
-        setWorkforceCount(activeIds.length)
+        const present = countPresentToday(activeIds, dayRecords, today, planDayType)
+        const activeEmployees = employees.filter(employee => employee.isActive)
+        const denominator = resolveHeadcountDenominator(
+          assemblyEmployees.map(employee => ({
+            id: employee.id,
+            factoryOrgUnitId: employee.factoryOrgUnitId
+          })),
+          activeEmployees,
+          orgUnits,
+          planned
+        )
+        const people = assemblyEmployees.map(employee => ({
+          id: employee.id,
+          factoryOrgUnitId: employee.factoryOrgUnitId
+        }))
+        const technicianPlan = plannedRoleDenominator(people, activeEmployees, orgUnits, planned, 'technician')
+        const technicians =
+          technicianPlan > 0 ? technicianPlan : assemblyEmployees.filter(employee => employee.jobRole === 'technician').length
+        setEfficiency(attendanceEfficiencyPct(present, technicians))
+        setPresentTodayCount(present)
+        setWorkforceCount(denominator)
         setStatusCounts(countTodayAttendanceByStatus(activeIds, dayRecords, today))
       })
       .catch(() => {

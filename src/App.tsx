@@ -5,11 +5,13 @@ import { ThemeToggle } from './theme/ThemeToggle'
 import { AppLogo } from './Components/AppLogo'
 import { AuthProvider, profileIsAdmin, useAuth } from './Context/AuthContext'
 import { PermissionsProvider, usePermissions } from './Context/PermissionsContext'
+import { AppPeriodProvider } from './Context/AppPeriodContext'
 import { NavigationProvider, useNavigation } from './Context/NavigationContext'
 import { VehiclesProvider } from './Context/VehiclesContext'
 import { LanguageProvider, useLang } from './i18n/LanguageContext'
 import { AppSidebar } from './Components/AppSidebar'
 import { DepartmentTopBar } from './Components/layout/DepartmentTopBar'
+import { HeaderPeriodControl } from './Components/layout/HeaderPeriodControl'
 import { HeaderShopShortcuts } from './Components/layout/HeaderShopShortcuts'
 import { HeaderNotificationsBell } from './Components/layout/HeaderNotificationsBell'
 import { NotificationInboxProvider } from './Context/NotificationInboxProvider'
@@ -220,6 +222,7 @@ function Shell() {
             <div className="flex w-full min-w-0 flex-col items-end gap-1.5 sm:w-auto sm:flex-row sm:items-center sm:gap-2">
               <HeaderShopShortcuts />
               <div className="flex max-w-full flex-wrap items-center justify-end gap-1 sm:gap-2">
+              <HeaderPeriodControl />
               {canAccessSettings && (
                 <button
                   type="button"
@@ -500,7 +503,9 @@ function App() {
         <AuthProvider>
           <PermissionsProvider>
             <NavigationProvider>
-              <Shell />
+              <AppPeriodProvider>
+                <Shell />
+              </AppPeriodProvider>
             </NavigationProvider>
           </PermissionsProvider>
         </AuthProvider>

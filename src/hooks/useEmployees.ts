@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getEmployees } from '../services/employeesService'
+import { getEmployees, moveSuspendedEmployeesToFormer } from '../services/employeesService'
 import type { Employee } from '../Types/employee'
 
 // Centralized employee loading with loading / error / refresh state.
@@ -12,6 +12,7 @@ export function useEmployees() {
     setLoading(true)
     setError('')
     try {
+      await moveSuspendedEmployeesToFormer().catch(() => 0)
       setEmployees(await getEmployees())
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load employees')

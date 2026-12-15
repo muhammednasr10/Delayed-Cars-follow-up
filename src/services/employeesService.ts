@@ -5,6 +5,7 @@ import { JOB_ROLES, type JobRole, type ResponsibleDepartment } from '../Types/en
 import type { FactoryOrgUnit } from '../Types/factoryOrg'
 import { getFactoryOrgUnits } from './factoryOrgService'
 import { orgPathFromLeaf, orgPathLabel } from '../Utils/employeeOrgPicker'
+import { isCurrentlySuspended } from '../Utils/employeeRoster'
 
 function requireClient() {
   if (!supabase) throw new Error('Supabase is not configured. Check .env')
@@ -209,6 +210,78 @@ export async function updateEmployee(id: string, input: EmployeeInput): Promise<
   const { error } = await requireClient().from('employees').update(toPayload(input)).eq('id', id)
   if (error) throw new Error(translateError(error))
   await saveEmployeeDirectManagers(id, input.directManagerIds)
+}
+
+const SUSPENDED_TO_FORMER_FLAG = 'afa-move-suspended-to-former-2026-12-15'
+let suspendedToFormerTask: Promise<number> | null = null
+
+/**
+ * تصحيح لمرة واحدة: من اتعلم عليهم «موقوف» بالغلط يبقوا «ترك العمل»
+ * وينتقلوا لصفحة الموظفين السابقين. مش بيتكرر بعد ما ينجح.
+ */
+export function moveSuspendedEmployeesToFormer(): Promise<number> {
+  try {
+    if (localStorage.getItem(SUSPENDED_TO_FORMER_FLAG) === 'done') return Promise.resolve(0)
+  } catch {
+    return Promise.resolve(0)
+  }
+  if (!suspendedToFormerTask) {
+    suspendedToFormerTask = applySuspendedToFormer().catch(error => {
+      suspendedToFormerTask = null
+      throw error
+    })
+  }
+  return suspendedToFormerTask
+}
+
+async function applySuspendedToFormer(): Promise<number> {
+  const client = requireClient()
+  const { data: sessionData } = await client.auth.getSession()
+  if (!sessionData.session) {
+    suspendedToFormerTask = null
+    return 0
+  }
+  const { data, error } = await client
+    .from('employees')
+    .select('id, is_active, employment_status, stopped_reason, stopped_at')
+    .or('employment_status.eq.suspended,and(is_active.eq.false,employment_status.eq.active)')
+  if (error) throw new Error(error.message)
+
+  const rows = (data ?? []).filter(row =>
+    isCurrentlySuspended({
+      isActive: row.is_active,
+      employmentStatus: (row.employment_status as Employee['employmentStatus']) ?? 'active'
+    })
+  )
+  if (rows.length === 0) {
+    localStorage.setItem(SUSPENDED_TO_FORMER_FLAG, 'done')
+    return 0
+  }
+
+  const now = new Date().toISOString()
+  const chunkSize = 25
+  for (let index = 0; index < rows.length; index += chunkSize) {
+    const chunk = rows.slice(index, index + chunkSize)
+    const results = await Promise.all(
+      chunk.map(row => {
+        const reason = row.stopped_reason?.trim() || 'ترك العمل'
+        return client
+          .from('employees')
+          .update({
+            employment_status: 'resigned',
+            is_active: false,
+            stopped_reason: reason,
+            stopped_at: row.stopped_at ?? now
+          })
+          .eq('id', row.id)
+      })
+    )
+    const failed = results.find(result => result.error)
+    if (failed?.error) throw new Error(failed.error.message)
+  }
+
+  localStorage.setItem(SUSPENDED_TO_FORMER_FLAG, 'done')
+  return rows.length
 }
 
 export async function setEmployeeActive(id: string, isActive: boolean): Promise<void> {

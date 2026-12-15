@@ -1,5 +1,5 @@
 import type { BomItemDetail } from '../Types/bom'
-import { formatPartDimensionsFromFields, iplLogisticsFromBomItem } from './iplBomLogistics'
+import { formatPartDimensionsFromFields, iplLogisticsFromBomItem, isBothPartDirection } from './iplBomLogistics'
 import { effectivePartKind } from './bomDefaults'
 import { partKindLabel, resolveSupplySource, supplySourceLabel } from './bomDisplayFormat'
 
@@ -31,7 +31,7 @@ function pickRaw(raw: Record<string, string> | null | undefined, ...candidates: 
   return ''
 }
 
-export type PartDirectionKind = 'right' | 'left' | 'either' | 'other'
+export type PartDirectionKind = 'right' | 'left' | 'both' | 'either' | 'other'
 
 export function resolvePartDirection(
   side: string | null | undefined,
@@ -42,6 +42,7 @@ export function resolvePartDirection(
   const s = (fromRaw || side || position || '').trim()
   if (!s) return { kind: 'either', raw: '' }
 
+  if (isBothPartDirection(s)) return { kind: 'both', raw: s }
   const u = s.toUpperCase()
   if (/^(R|RH|RIGHT|يمين)$/.test(u) || /\bRIGHT\b|\bRH\b|\bR\b/.test(u)) {
     return { kind: 'right', raw: s }
@@ -137,6 +138,11 @@ export function iplFieldsFromBomItem(
   supplierLabel: string
   cartonQty: string
   feedingMethod: string
+  packingLabel: string
+  dimensionsLwh: string
+  rackAddress: string
+  shelfNo: string
+  rackQty: string
   stationCode: string
 } {
   const logistics = iplLogisticsFromBomItem(item)
@@ -146,15 +152,35 @@ export function iplFieldsFromBomItem(
       ? t('warehouses.feeding.direction.right')
       : dir.kind === 'left'
         ? t('warehouses.feeding.direction.left')
-        : dir.kind === 'either'
+        : dir.kind === 'both'
+          ? t('warehouses.feeding.direction.both')
+          : dir.kind === 'either'
           ? t('warehouses.feeding.direction.either')
           : dir.raw || '—'
 
-  const dimensions = formatPartDimensionsFromFields(logistics) || formatPartDimensions(item.raw_data)
-  const weight = item.part_weight?.trim() || formatPartWeight(item.raw_data)
-  const rackCapacity = logistics.rack_size || formatRackCapacity(item.raw_data)
-  const cartonQty = item.carton_qty?.trim() || formatCartonQty(item.raw_data)
+  const dimensionsLwh = [logistics.part_length, logistics.part_width, logistics.part_height].filter(Boolean).join(' * ')
+  const dimensions = dimensionsLwh || formatPartDimensionsFromFields(logistics) || formatPartDimensions(item.raw_data)
+  const weight = item.part_weight?.trim() || logistics.part_weight || formatPartWeight(item.raw_data)
+  const rackQty = pickRaw(
+    item.raw_data,
+    'rack_qty',
+    'rack qty',
+    'line_capacity',
+    'سعة_الخط',
+    'سعة الخط',
+    'سعة_الراك',
+    'سعة الراك',
+    'rack_capacity'
+  )
+  const rackCapacity = rackQty || logistics.rack_size || formatRackCapacity(item.raw_data)
+  const cartonQty = item.carton_qty?.trim() || logistics.carton_qty || formatCartonQty(item.raw_data)
   const feedingMethod = logistics.feeding_method || formatFeedingMethod(item.raw_data)
+  const packingLabel = packingLabelFor(logistics.packing, t)
+  const rackAddress =
+    logistics.rack_code ||
+    pickRaw(item.raw_data, 'rack_address', 'عنوان_الراك', 'عنوان الراك', 'rack_location', 'location') ||
+    ''
+  const shelfNo = pickRaw(item.raw_data, 'shelf', 'shelf_no', 'shelf_number', 'رقم_الرف', 'رقم الرف', 'bin', 'rack_shelf')
   const supplier = resolveSupplySource(item)
   const supplierLabel = supplier ? supplySourceLabel(supplier, t) : ''
 
@@ -169,6 +195,21 @@ export function iplFieldsFromBomItem(
     supplierLabel: supplierLabel || '—',
     cartonQty: cartonQty || '—',
     feedingMethod: feedingMethod || '—',
+    packingLabel: packingLabel || '—',
+    dimensionsLwh: dimensionsLwh || '—',
+    rackAddress: rackAddress || '—',
+    shelfNo: shelfNo || '—',
+    rackQty: rackQty || '—',
     stationCode: item.station_code_text || item.station_number || '—'
   }
+}
+
+function packingLabelFor(packing: string, t: (k: string) => string): string {
+  const kind = packing.trim().toLowerCase()
+  if (!kind) return ''
+  if (kind === 'carton' || kind.includes('كرتون')) return t('bom.iplLogistics.packingCarton')
+  if (kind === 'bin' || kind.includes('برنيك')) return t('bom.iplLogistics.packingBin')
+  if (kind === 'bag' || kind.includes('كيس')) return t('bom.iplLogistics.packingBag')
+  if (kind === 'part' || kind.includes('جزء')) return t('bom.iplLogistics.packingPart')
+  return packing.trim()
 }

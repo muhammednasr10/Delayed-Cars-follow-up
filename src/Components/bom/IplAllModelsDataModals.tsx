@@ -46,6 +46,7 @@ function directionLabel(value: string, t: (key: string) => string): string {
   const direction = normalizePartDirection(value)
   if (direction === 'ي') return t('bom.iplLogistics.directionRight')
   if (direction === 'ش') return t('bom.iplLogistics.directionLeft')
+  if (direction === 'ي/ش') return t('bom.iplLogistics.directionBoth')
   return direction
 }
 

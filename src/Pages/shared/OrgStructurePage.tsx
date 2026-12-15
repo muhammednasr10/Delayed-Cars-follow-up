@@ -104,18 +104,22 @@ export function OrgStructurePage({
     [workforceEmployees, profile?.employee_id]
   )
 
+  const filterPool = useMemo(
+    () => rosterEmployees.filter(e => (isFormerRoster ? isFormerEmployee(e) : isCurrentRosterEmployee(e))),
+    [rosterEmployees, isFormerRoster]
+  )
+
   const filtered = useMemo(() => {
     const term = filters.search.trim().toLowerCase()
-    return rosterEmployees.filter(e => {
-      if (isFormerRoster ? !isFormerEmployee(e) : !isCurrentRosterEmployee(e)) return false
+    return filterPool.filter(e => {
       if (term && !e.fullName.toLowerCase().includes(term) && !e.employeeCode.toLowerCase().includes(term)) return false
-      if (filters.role && e.jobRole !== filters.role) return false
+      if ((filters.roles?.length ?? 0) > 0 && !filters.roles.includes(e.jobRole)) return false
       if (!employeeMatchesOrgFilter(e.factoryOrgUnitId, filters.factoryOrgUnitId, orgUnits)) return false
       if (filters.status === 'active' && !e.isActive) return false
       if (filters.status === 'inactive' && e.isActive) return false
       return true
     })
-  }, [rosterEmployees, filters, orgUnits, isFormerRoster])
+  }, [filterPool, filters, orgUnits])
 
   function flash(msg: string) {
     setSuccess(msg)
@@ -298,7 +302,7 @@ export function OrgStructurePage({
           </p>
         )}
         <div className={embedded ? '' : 'mt-4'}>
-          <EmployeeFilters value={filters} onChange={setFilters} orgUnits={orgUnits} />
+          <EmployeeFilters value={filters} onChange={setFilters} orgUnits={orgUnits} employees={filterPool} />
         </div>
       </div>
 

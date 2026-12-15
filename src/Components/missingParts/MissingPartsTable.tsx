@@ -36,6 +36,7 @@ type Props = {
   onToggleRowSelection: (row: MissingPartTableRow) => void
   onOpenVinList: (parts: MissingPartDetail[], pickComplete?: boolean) => void
   onRowClick: (parts: MissingPartDetail[]) => void
+  onRemoveArchive?: (ids: string[]) => Promise<void>
 } & MpVehicleActionFlags &
   MpVehicleListActionProps
 
@@ -72,7 +73,8 @@ export function MissingPartsTable({
   onAssignFollowUp,
   onAssignShortageMission,
   assignMissionBusy,
-  shortageMissions = []
+  shortageMissions = [],
+  onRemoveArchive
 }: Props) {
   const { t } = useLang()
   const { reasons, departments, orgUnits } = useMpLookups()
@@ -136,6 +138,17 @@ export function MissingPartsTable({
       rowCount={loading ? 0 : tableRows.length}
       summary={exportSummary}
       showExport={canExport}
+      archiveBackup={
+        listTab === 'history' && onRemoveArchive
+          ? {
+              lineCount: filtered.length,
+              vehicleCount: new Set(filtered.map(item => item.vehicleId)).size,
+              canRemove: canDelete,
+              recordIds: filtered.map(item => item.id),
+              onRemove: onRemoveArchive
+            }
+          : undefined
+      }
     >
       <div className="overflow-x-auto overflow-y-clip">
         <table className="w-full text-center">

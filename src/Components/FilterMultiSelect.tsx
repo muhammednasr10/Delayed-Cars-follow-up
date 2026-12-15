@@ -4,6 +4,15 @@ import { Check, ChevronDown, X } from 'lucide-react'
 export type FilterMultiSelectOption = {
   value: string
   label: string
+  count?: number
+}
+
+export function FilterOptionCount({ count }: { count: number }) {
+  return (
+    <span className="inline-flex min-w-[1.25rem] shrink-0 items-center justify-center rounded-full bg-cyan-500/20 px-1.5 py-0.5 text-[10px] font-black leading-none text-cyan-200 ring-1 ring-cyan-400/30">
+      {count}
+    </span>
+  )
 }
 
 type Props = {
@@ -13,9 +22,31 @@ type Props = {
   allLabel: string
   selectedCountLabel: (n: number) => string
   clearLabel: string
+  /** ضع التشيك بوكس ملاصقًا لبادج العدد بدل بداية الصف. */
+  checkboxBesideCount?: boolean
 }
 
-export function FilterMultiSelect({ options, value, onChange, allLabel, selectedCountLabel, clearLabel }: Props) {
+function OptionCheck({ checked }: { checked: boolean }) {
+  return (
+    <span
+      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+        checked ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200' : 'border-slate-600'
+      }`}
+    >
+      {checked && <Check className="h-3 w-3" />}
+    </span>
+  )
+}
+
+export function FilterMultiSelect({
+  options,
+  value,
+  onChange,
+  allLabel,
+  selectedCountLabel,
+  clearLabel,
+  checkboxBesideCount = false
+}: Props) {
   const [open, setOpen] = useState(false)
   const boxRef = useRef<HTMLDivElement>(null)
 
@@ -96,14 +127,9 @@ export function FilterMultiSelect({ options, value, onChange, allLabel, selected
               setOpen(false)
             }}
           >
-            <span
-              className={`flex h-4 w-4 items-center justify-center rounded border ${
-                value.length === 0 ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200' : 'border-slate-600'
-              }`}
-            >
-              {value.length === 0 && <Check className="h-3 w-3" />}
-            </span>
-            {allLabel}
+            {!checkboxBesideCount && <OptionCheck checked={value.length === 0} />}
+            <span className="min-w-0 flex-1 truncate">{allLabel}</span>
+            {checkboxBesideCount && <OptionCheck checked={value.length === 0} />}
           </button>
           {options.map(opt => {
             const checked = selectedSet.has(opt.value)
@@ -117,18 +143,98 @@ export function FilterMultiSelect({ options, value, onChange, allLabel, selected
                 onMouseDown={e => e.preventDefault()}
                 onClick={() => toggle(opt.value)}
               >
-                <span
-                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
-                    checked ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200' : 'border-slate-600'
-                  }`}
-                >
-                  {checked && <Check className="h-3 w-3" />}
-                </span>
-                <span className="truncate">{opt.label}</span>
+                {!checkboxBesideCount && <OptionCheck checked={checked} />}
+                <span className="min-w-0 flex-1 truncate">{opt.label}</span>
+                {checkboxBesideCount ? (
+                  <span className="flex shrink-0 items-center gap-2">
+                    {opt.count != null && <FilterOptionCount count={opt.count} />}
+                    <OptionCheck checked={checked} />
+                  </span>
+                ) : (
+                  opt.count != null && <FilterOptionCount count={opt.count} />
+                )}
               </button>
             )
           })}
           {options.length === 0 && <p className="px-3 py-2 text-xs text-slate-500">—</p>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+type CountSelectProps = {
+  options: FilterMultiSelectOption[]
+  value: string
+  onChange: (next: string) => void
+  allLabel: string
+  ariaLabel: string
+}
+
+export function FilterCountSelect({ options, value, onChange, allLabel, ariaLabel }: CountSelectProps) {
+  const [open, setOpen] = useState(false)
+  const boxRef = useRef<HTMLDivElement>(null)
+  const selected = options.find(option => option.value === value) ?? null
+
+  useEffect(() => {
+    function onDocClick(event: MouseEvent) {
+      if (boxRef.current && !boxRef.current.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onDocClick)
+    return () => document.removeEventListener('mousedown', onDocClick)
+  }, [])
+
+  function choose(next: string) {
+    onChange(next)
+    setOpen(false)
+  }
+
+  return (
+    <div className="relative" ref={boxRef}>
+      <button
+        type="button"
+        onClick={() => setOpen(current => !current)}
+        className={`input-dark flex w-full items-center justify-between gap-2 text-start ${
+          value ? 'border-cyan-500/40 text-cyan-100' : ''
+        }`}
+        aria-expanded={open}
+        aria-label={ariaLabel}
+      >
+        <span className="min-w-0 flex-1 truncate">{selected?.label ?? allLabel}</span>
+        <span className="flex shrink-0 items-center gap-1">
+          {selected?.count != null && <FilterOptionCount count={selected.count} />}
+          <ChevronDown className={`h-4 w-4 text-slate-400 transition ${open ? 'rotate-180' : ''}`} />
+        </span>
+      </button>
+      {open && (
+        <div className="absolute z-40 mt-1 max-h-56 w-full min-w-[12rem] overflow-auto rounded-xl border border-slate-700 bg-slate-900 py-1 shadow-xl">
+          <button
+            type="button"
+            className={`flex w-full items-center px-3 py-2 text-start text-sm hover:bg-slate-800 ${
+              value ? 'text-slate-300' : 'font-black text-cyan-200'
+            }`}
+            onMouseDown={event => event.preventDefault()}
+            onClick={() => choose('')}
+          >
+            {allLabel}
+          </button>
+          {options.map(option => {
+            const active = option.value === value
+            return (
+              <button
+                key={option.value}
+                type="button"
+                className={`flex w-full items-center gap-2 px-3 py-2 text-start text-sm hover:bg-slate-800 ${
+                  active ? 'font-bold text-cyan-100' : 'text-slate-200'
+                }`}
+                onMouseDown={event => event.preventDefault()}
+                onClick={() => choose(option.value)}
+              >
+                <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                {option.count != null && <FilterOptionCount count={option.count} />}
+              </button>
+            )
+          })}
         </div>
       )}
     </div>

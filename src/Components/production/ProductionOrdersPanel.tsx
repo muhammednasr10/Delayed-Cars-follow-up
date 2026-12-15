@@ -46,19 +46,6 @@ export function ProductionOrdersPanel({ h }: Props) {
           <p className="mt-1 text-xs text-slate-500">{t('productionOrders.ordersCarryoverHint')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="month"
-            className={`${inputCls()} w-full py-2 text-sm sm:w-auto`}
-            value={h.planMonthValue}
-            onChange={e => {
-              const [y, m] = e.target.value.split('-').map(Number)
-              if (y && m) {
-                h.setPlanYear(y)
-                h.setPlanMonth(m)
-              }
-            }}
-            title={t('productionOrders.planMonth')}
-          />
           <button
             type="button"
             onClick={() => h.setAssemblyEntrySort(h.assemblyEntrySort === 'desc' ? 'asc' : 'desc')}

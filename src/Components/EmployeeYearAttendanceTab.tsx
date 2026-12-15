@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CalendarRange, Download, RefreshCw, Search } from 'lucide-react'
+import { useAppPeriod } from '../Context/AppPeriodContext'
 import { useLang } from '../i18n/LanguageContext'
 import { JobRoleBadge } from './EmployeeBadges'
 import { inputCls } from './FormField'
@@ -15,13 +16,10 @@ type Props = {
   refreshKey?: number
 }
 
-function currentYear(): number {
-  return new Date().getFullYear()
-}
-
 export function EmployeeYearAttendanceTab({ employees, refreshKey = 0 }: Props) {
   const { t } = useLang()
-  const [year, setYear] = useState(currentYear())
+  const period = useAppPeriod()
+  const year = period.year
   const [summaries, setSummaries] = useState<EmployeeAttendanceSummary[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -132,7 +130,7 @@ export function EmployeeYearAttendanceTab({ employees, refreshKey = 0 }: Props) 
               max={2100}
               onChange={e => {
                 const y = Number(e.target.value)
-                if (y >= 2020 && y <= 2100) setYear(y)
+                if (y >= 2020 && y <= 2100) period.setYearMonth(y, period.month)
               }}
             />
           </label>

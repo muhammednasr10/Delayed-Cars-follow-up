@@ -79,7 +79,6 @@ export function MissingPartsPage() {
     tabSource,
     filtered,
     tableRows,
-    modelOptions,
     activeVehicleCount,
     historyVehicleCount,
     tabVehicleCount,
@@ -262,7 +261,6 @@ export function MissingPartsPage() {
           searchPool={tabSource}
           filters={filters}
           onFiltersChange={patch => setFilters(p => ({ ...p, ...patch }))}
-          modelOptions={modelOptions}
           orgUnits={orgUnits}
           reasons={reasons}
           canReport={canReport}
@@ -397,6 +395,7 @@ export function MissingPartsPage() {
                 pickComplete: Boolean(pickComplete)
               })
             }}
+            onRemoveArchive={ids => actions.removeArchivedBackup(ids)}
             onRowClick={parts => {
               const vids = new Set(parts.map(p => p.vehicleId))
               setVehicleCardParts(tabSource.filter(p => vids.has(p.vehicleId)))

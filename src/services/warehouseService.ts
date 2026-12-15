@@ -1,18 +1,7 @@
 import { supabase } from '../lib/supabase'
-import { getBomItemsForPartIds } from './bomCrudService'
-import { listPartsForIplModel } from './partsService'
-import type { BomItemDetail } from '../Types/bom'
-import { iplFieldsFromBomItem } from '../Utils/iplFeedingFields'
-import { mergePartToBomItem } from '../Utils/iplModelParts'
-import {
-  feedingWarehouseTypeFromBomItem,
-  feedingWarehouseTypeLabel,
-  type FeedingWarehouseType
-} from '../Utils/feedingWarehouseType'
 import type {
   FeedingLineInput,
   FeedingPlanStatus,
-  IplFeedingRow,
   ModelPartInventory,
   Warehouse,
   WarehouseFeeding,
@@ -132,82 +121,6 @@ export async function getModelPartInventory(filters: {
   }
 
   return rows
-}
-
-export type IplFeedingPartsOptions = {
-  warehouseId?: string
-  warehouseType?: FeedingWarehouseType | ''
-  stationCode?: string
-}
-
-export async function getIplFeedingParts(
-  vehicleModelId: string,
-  warehouseIdOrOptions?: string | IplFeedingPartsOptions,
-  t?: (k: string) => string
-): Promise<IplFeedingRow[]> {
-  const options: IplFeedingPartsOptions =
-    typeof warehouseIdOrOptions === 'string' ? { warehouseId: warehouseIdOrOptions } : (warehouseIdOrOptions ?? {})
-
-  const { data: vm, error: vmErr } = await client()
-    .from('vehicle_models')
-    .select('name')
-    .eq('id', vehicleModelId)
-    .maybeSingle()
-  if (vmErr) throw new Error(vmErr.message)
-  if (!vm?.name) return []
-
-  const modelName = vm.name
-  const tr = t ?? ((k: string) => k)
-
-  const [partsRes, inventory] = await Promise.all([
-    listPartsForIplModel({
-      modelName,
-      stationCode: options.stationCode,
-      pageSize: 5000
-    }),
-    getModelPartInventory({ vehicleModelId, warehouseId: options.warehouseId })
-  ])
-
-  const partIds = partsRes.items.map(p => p.id)
-  const bomMap = partIds.length > 0 ? await getBomItemsForPartIds(partIds, modelName) : new Map<string, BomItemDetail>()
-  const invByPart = new Map(inventory.map(i => [i.partId, i.qtyAvailable]))
-
-  const rows: IplFeedingRow[] = []
-  for (const part of partsRes.items) {
-    const bom = bomMap.get(part.id)
-    const item = mergePartToBomItem(part, bom, modelName)
-    if (!(Number(item.quantity) > 0) || !item.part_number?.trim()) continue
-    const warehouseType = feedingWarehouseTypeFromBomItem(item)
-    if (options.warehouseType && warehouseType !== options.warehouseType) continue
-
-    const fields = iplFieldsFromBomItem(item, tr)
-    rows.push({
-      bomItemId: item.id,
-      partId: item.part_id,
-      partNumber: item.part_number,
-      partName: item.part_name || item.part_name_ar || item.part_name_en || item.part_number,
-      qtyPerVehicle: Number(item.quantity),
-      stationCode: fields.stationCode || item.station_code_text || item.station_number,
-      stationSortOrder: item.station_sort_order ?? null,
-      warehouseType,
-      warehouseTypeLabel: feedingWarehouseTypeLabel(warehouseType, tr),
-      qtyAvailable: invByPart.get(item.part_id) ?? 0,
-      partDirection: fields.partDirection,
-      partDirectionLabel: fields.partDirectionLabel,
-      partKindLabel: fields.partKindLabel,
-      dimensions: fields.dimensions,
-      weight: fields.weight,
-      classification: fields.classification,
-      rackCapacity: fields.rackCapacity,
-      supplierLabel: fields.supplierLabel,
-      cartonQty: fields.cartonQty,
-      feedingMethod: fields.feedingMethod
-    })
-  }
-
-  return rows.sort(
-    (a, b) => (a.stationCode ?? '').localeCompare(b.stationCode ?? '') || a.partNumber.localeCompare(b.partNumber)
-  )
 }
 
 export async function getWarehouseFeedings(limit = 50): Promise<WarehouseFeeding[]> {
@@ -374,6 +287,127 @@ export async function getWarehouseFeedingPlans(limit = 50): Promise<WarehouseFee
       notes: l.notes
     }))
   }))
+}
+
+const FEEDING_PLAN_SELECT = `
+      id, vehicle_model_id, warehouse_id, station_id, planned_date, status, notes, executed_feeding_id, created_at,
+      vehicle_models ( name ),
+      warehouses ( code, name ),
+      stations ( station_number, station_name ),
+      warehouse_feeding_plan_lines (
+        id, part_id, quantity, notes,
+        parts ( part_number, part_name_ar, part_name_en )
+      )
+    `
+
+function mapFeedingPlan(p: {
+  id: string
+  vehicle_model_id: string
+  warehouse_id: string
+  station_id: string | null
+  planned_date: string
+  status: FeedingPlanStatus
+  notes: string | null
+  executed_feeding_id: string | null
+  created_at: string
+  vehicle_models: { name: string } | null
+  warehouses: { code: string; name: string } | null
+  stations: { station_number: string; station_name: string } | null
+  warehouse_feeding_plan_lines: Array<{
+    id: string
+    part_id: string
+    quantity: number
+    notes: string | null
+    parts: { part_number: string; part_name_ar: string | null; part_name_en: string | null } | null
+  }>
+}): WarehouseFeedingPlan {
+  return {
+    id: p.id,
+    vehicleModelId: p.vehicle_model_id,
+    modelName: p.vehicle_models?.name ?? '—',
+    warehouseId: p.warehouse_id,
+    warehouseCode: p.warehouses?.code ?? '—',
+    warehouseName: p.warehouses?.name ?? '—',
+    stationId: p.station_id,
+    stationNumber: p.stations?.station_number ?? null,
+    stationName: p.stations?.station_name ?? null,
+    plannedDate: p.planned_date,
+    status: p.status,
+    notes: p.notes,
+    executedFeedingId: p.executed_feeding_id,
+    createdAt: p.created_at,
+    lines: (p.warehouse_feeding_plan_lines ?? []).map(l => ({
+      id: l.id,
+      partId: l.part_id,
+      partNumber: l.parts?.part_number ?? '—',
+      partName: l.parts?.part_name_ar || l.parts?.part_name_en || l.parts?.part_number || '—',
+      quantity: Number(l.quantity),
+      notes: l.notes
+    }))
+  }
+}
+
+/** الخطة الثابتة المفتوحة للموديل في هذا المخزن. التنفيذ بينسخها ولا يمسحها. */
+export async function getFixedWarehouseFeedingPlan(
+  vehicleModelId: string,
+  warehouseId: string
+): Promise<WarehouseFeedingPlan | null> {
+  const { data, error } = await client()
+    .from('warehouse_feeding_plans')
+    .select(FEEDING_PLAN_SELECT)
+    .eq('vehicle_model_id', vehicleModelId)
+    .eq('warehouse_id', warehouseId)
+    .eq('status', 'planned')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  if (error) throw new Error(error.message)
+  if (!data) return null
+  return mapFeedingPlan(data as unknown as Parameters<typeof mapFeedingPlan>[0])
+}
+
+export async function saveFixedWarehouseFeedingPlan(input: {
+  vehicleModelId: string
+  warehouseId: string
+  stationId?: string | null
+  plannedDate: string
+  notes?: string | null
+  lines: FeedingLineInput[]
+}): Promise<string> {
+  const existing = await getFixedWarehouseFeedingPlan(input.vehicleModelId, input.warehouseId)
+  if (!existing) return createWarehouseFeedingPlan(input)
+
+  const { error: updateError } = await client()
+    .from('warehouse_feeding_plans')
+    .update({
+      station_id: input.stationId || null,
+      planned_date: input.plannedDate,
+      notes: input.notes?.trim() || null
+    })
+    .eq('id', existing.id)
+    .eq('status', 'planned')
+  if (updateError) throw new Error(updateError.message)
+
+  const { error: deleteError } = await client()
+    .from('warehouse_feeding_plan_lines')
+    .delete()
+    .eq('plan_id', existing.id)
+  if (deleteError) throw new Error(deleteError.message)
+
+  if (input.lines.length > 0) {
+    const { error: insertError } = await client()
+      .from('warehouse_feeding_plan_lines')
+      .insert(
+        input.lines.map(line => ({
+          plan_id: existing.id,
+          part_id: line.partId,
+          quantity: line.quantity,
+          notes: line.notes?.trim() || null
+        }))
+      )
+    if (insertError) throw new Error(insertError.message)
+  }
+  return existing.id
 }
 
 export async function createWarehouseFeedingPlan(input: {

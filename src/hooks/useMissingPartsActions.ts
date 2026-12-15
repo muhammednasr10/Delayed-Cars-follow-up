@@ -173,6 +173,26 @@ export function useMissingPartsActions(opts: {
     requestCompleteAll(reps)
   }
 
+  async function removeArchivedBackup(ids: string[]) {
+    if (!canDelete) throw new Error(t('mp.backup.removeDenied'))
+    const unique = [...new Set(ids.filter(Boolean))]
+    if (unique.length === 0) return
+    setBulkActionBusy(true)
+    setError('')
+    try {
+      for (const id of unique) await deleteMissingPartRecord(id)
+      setSelectedVehicleIds(new Set())
+      showSuccess(t('mp.backup.removed', { lines: unique.length }))
+      await load()
+    } catch (err) {
+      const message = formatError(err)
+      setError(message)
+      throw new Error(message)
+    } finally {
+      setBulkActionBusy(false)
+    }
+  }
+
   async function bulkDeleteSelected() {
     if (!canDelete || selectedVehicleIds.size === 0) return
     const ids = [...selectedVehicleIds]
@@ -425,6 +445,7 @@ export function useMissingPartsActions(opts: {
     bulkInstallSelected,
     bulkCompleteSelected,
     bulkDeleteSelected,
+    removeArchivedBackup,
     bulkMergeSelected,
     mergePicker,
     confirmMergeWithPrimary,

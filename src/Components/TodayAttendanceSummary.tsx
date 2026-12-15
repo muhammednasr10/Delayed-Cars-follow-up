@@ -1,14 +1,98 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Users } from 'lucide-react'
 import { useLang } from '../i18n/LanguageContext'
+import { useEmployees } from '../hooks/useEmployees'
+import { getAttendanceHeadcounts } from '../services/attendanceHeadcountService'
+import { getFactoryOrgUnits } from '../services/factoryOrgService'
 import { ATTENDANCE_STATUSES, type AttendanceDayStatus } from '../Types/attendance'
 import type { Employee } from '../Types/employee'
+import type { JobRole } from '../Types/enums'
+import { JOB_ROLES } from '../Types/enums'
+import type { FactoryOrgUnit } from '../Types/factoryOrg'
+import {
+  attendanceEfficiencyPct,
+  plannedRoleDenominator,
+  resolveHeadcountDenominator,
+  type AttendanceHeadcountMap
+} from '../Utils/attendanceHeadcount'
 import {
   ATTENDANCE_AREA_KEYS,
   employeeAttendanceArea,
   type AttendanceAreaKey
 } from '../Utils/attendanceAreaBreakdown'
+import { isCurrentRosterEmployee } from '../Utils/employeeRoster'
 import { Modal } from './Modal'
+
+function countByRole(people: Employee[]): Record<JobRole, number> {
+  const counts = Object.fromEntries(JOB_ROLES.map(role => [role, 0])) as Record<JobRole, number>
+  for (const person of people) counts[person.jobRole] += 1
+  return counts
+}
+
+function RoleCountHover({
+  value,
+  byRole,
+  labelFor,
+  className
+}: {
+  value: number
+  byRole: Record<JobRole, number>
+  labelFor: (role: JobRole) => string
+  className: string
+}) {
+  const [open, setOpen] = useState(false)
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const roles = JOB_ROLES.filter(role => byRole[role] > 0)
+
+  function show() {
+    if (closeTimer.current) clearTimeout(closeTimer.current)
+    setOpen(true)
+  }
+
+  function hide() {
+    closeTimer.current = setTimeout(() => setOpen(false), 120)
+  }
+
+  if (roles.length === 0) {
+    return <p className={className}>{value}</p>
+  }
+
+  return (
+    <span className="relative inline-block" onMouseEnter={show} onMouseLeave={hide}>
+      <span
+        role="button"
+        tabIndex={0}
+        className={`${className} cursor-help underline decoration-dotted underline-offset-4`}
+        aria-expanded={open}
+        onMouseDown={event => event.stopPropagation()}
+        onClick={event => {
+          event.stopPropagation()
+          setOpen(current => !current)
+        }}
+        onKeyDown={event => {
+          if (event.key !== 'Enter' && event.key !== ' ') return
+          event.preventDefault()
+          event.stopPropagation()
+          setOpen(current => !current)
+        }}
+      >
+        {value}
+      </span>
+      {open && (
+        <span className="absolute left-1/2 top-full z-50 mt-1 w-44 -translate-x-1/2 rounded-xl border border-slate-700 bg-slate-900 p-2 text-start shadow-xl">
+          <span className="block space-y-0.5">
+            {roles.map(role => (
+              <span key={role} className="flex items-center justify-between gap-3 rounded-lg px-2 py-1 text-xs">
+                <span className="font-bold text-slate-200">{labelFor(role)}</span>
+                <span className="tabular-nums font-black text-cyan-200">{byRole[role]}</span>
+              </span>
+            ))}
+          </span>
+        </span>
+      )}
+    </span>
+  )
+}
 
 type Row = { employeeId: string; status: AttendanceDayStatus }
 type CardKey = 'total' | AttendanceDayStatus
@@ -49,14 +133,42 @@ const STATUS_STYLE: Record<AttendanceDayStatus, { card: string; value: string; d
 type Props = {
   rows: Row[]
   employees: Employee[]
+  /** نفس نطاق الصفحة قبل استبعاد الموقوفين، عشان إجمالي الموظفين الحاليين. */
+  rosterEmployees?: Employee[]
   loading?: boolean
   /** يوم أجازة في خطة الإنتاج: حالة الإجازة هنا مش إجازة موظف. */
   officialHoliday?: boolean
 }
 
-export function TodayAttendanceSummary({ rows, employees, loading, officialHoliday = false }: Props) {
+export function TodayAttendanceSummary({
+  rows,
+  employees,
+  rosterEmployees,
+  loading,
+  officialHoliday = false
+}: Props) {
   const { t } = useLang()
+  const { employees: companyEmployees } = useEmployees()
   const [openKey, setOpenKey] = useState<CardKey | null>(null)
+  const [orgUnits, setOrgUnits] = useState<FactoryOrgUnit[]>([])
+  const [planned, setPlanned] = useState<AttendanceHeadcountMap>({})
+  const [headcountReady, setHeadcountReady] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    void Promise.all([
+      getFactoryOrgUnits({ includeInactive: true }).catch(() => [] as FactoryOrgUnit[]),
+      getAttendanceHeadcounts().catch(() => ({}) as AttendanceHeadcountMap)
+    ]).then(([units, headcounts]) => {
+      if (cancelled) return
+      setOrgUnits(units)
+      setPlanned(headcounts)
+      setHeadcountReady(true)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const employeeById = useMemo(() => new Map(employees.map(employee => [employee.id, employee])), [employees])
 
@@ -68,9 +180,43 @@ export function TodayAttendanceSummary({ rows, employees, loading, officialHolid
     }
     const total = rows.length
     const onSite = byStatus.present + byStatus.late + byStatus.permission
+    const onDuty = byStatus.present + byStatus.late
     const away = byStatus.absent + byStatus.vacation + byStatus.sick
-    return { total, onSite, away, byStatus }
+    return { total, onSite, onDuty, away, byStatus }
   }, [rows, officialHoliday])
+
+  const currentPeople = useMemo(() => {
+    const roster = rosterEmployees ?? employees
+    return roster.filter(employee => isCurrentRosterEmployee(employee))
+  }, [rosterEmployees, employees])
+  const currentTotal = currentPeople.length
+  const currentByRole = useMemo(() => countByRole(currentPeople), [currentPeople])
+  const plannedByRole = useMemo(() => countByRole(employees), [employees])
+
+  const plannedTotal = useMemo(() => {
+    const people = employees.map(employee => ({ id: employee.id, factoryOrgUnitId: employee.factoryOrgUnitId }))
+    const allActive = companyEmployees
+      .filter(employee => employee.isActive)
+      .map(employee => ({ id: employee.id, factoryOrgUnitId: employee.factoryOrgUnitId }))
+    return resolveHeadcountDenominator(people, allActive, orgUnits, planned)
+  }, [employees, companyEmployees, orgUnits, planned])
+
+  const technicianPlan = useMemo(
+    () =>
+      plannedRoleDenominator(
+        employees.map(employee => ({ id: employee.id, factoryOrgUnitId: employee.factoryOrgUnitId })),
+        companyEmployees
+          .filter(employee => employee.isActive)
+          .map(employee => ({ id: employee.id, factoryOrgUnitId: employee.factoryOrgUnitId })),
+        orgUnits,
+        planned,
+        'technician'
+      ),
+    [employees, companyEmployees, orgUnits, planned]
+  )
+  const efficiency = headcountReady
+    ? attendanceEfficiencyPct(counts.onDuty, technicianPlan > 0 ? technicianPlan : plannedByRole.technician)
+    : null
 
   const areaCounts = useMemo(() => {
     const scoped =
@@ -126,28 +272,60 @@ export function TodayAttendanceSummary({ rows, employees, loading, officialHolid
               disabled={loading}
               onClick={() => setOpenKey(card.key)}
               className={`rounded-xl border px-3 py-2.5 text-center transition hover:brightness-125 disabled:cursor-wait ${
-                card.highlight
-                  ? 'border-cyan-500/30 bg-cyan-500/10'
-                  : (style?.card ?? 'border-slate-700 bg-slate-950/50')
+                card.highlight ? 'col-span-2 border-cyan-500/30 bg-cyan-500/10' : (style?.card ?? 'border-slate-700 bg-slate-950/50')
               } ${selected ? 'ring-2 ring-white/70' : ''}`}
             >
               <p className="flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">
                 {style && <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${style.dot}`} />}
                 {card.label}
               </p>
-              <p
-                className={`mt-1 text-2xl font-black tabular-nums ${
-                  card.highlight ? 'text-cyan-200' : (style?.value ?? 'text-slate-100')
-                }`}
-              >
-                {loading ? '—' : card.value}
-              </p>
+              {card.key === 'total' ? (
+                <div className="mt-1 grid grid-cols-2 gap-2">
+                  <div>
+                    {loading || !headcountReady ? (
+                      <p className="text-2xl font-black tabular-nums text-cyan-200">—</p>
+                    ) : (
+                      <RoleCountHover
+                        value={plannedTotal}
+                        byRole={plannedByRole}
+                        labelFor={role => t(`jobRole.${role}`)}
+                        className="text-2xl font-black tabular-nums text-cyan-200"
+                      />
+                    )}
+                    <p className="text-[10px] font-bold text-slate-400">{t('attendance.today.summary.planned')}</p>
+                  </div>
+                  <div>
+                    {loading ? (
+                      <p className="text-2xl font-black tabular-nums text-slate-100">—</p>
+                    ) : (
+                      <RoleCountHover
+                        value={currentTotal}
+                        byRole={currentByRole}
+                        labelFor={role => t(`jobRole.${role}`)}
+                        className="text-2xl font-black tabular-nums text-slate-100"
+                      />
+                    )}
+                    <p className="text-[10px] font-bold text-slate-400">{t('attendance.today.summary.current')}</p>
+                  </div>
+                </div>
+              ) : (
+                <p className={`mt-1 text-2xl font-black tabular-nums ${style?.value ?? 'text-slate-100'}`}>
+                  {loading ? '—' : card.value}
+                </p>
+              )}
             </button>
           )
         })}
       </div>
+      {!loading && headcountReady && (
+        <p className="mt-3 text-xs font-bold text-cyan-200/90">
+          {t('attendance.today.summary.efficiency', {
+            pct: efficiency == null ? '—' : `${efficiency}%`
+          })}
+        </p>
+      )}
       {!loading && counts.total > 0 && (
-        <p className="mt-3 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-slate-500">
           {t('attendance.today.summary.footnote', {
             onSite: counts.onSite,
             away: counts.away,

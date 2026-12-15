@@ -67,7 +67,6 @@ export function ProductionPlanEntryModal({
 
   const [draftTargets, setDraftTargets] = useState(() => cloneMap(planTargets))
   const [draftWip, setDraftWip] = useState(() => cloneMap(wipCarryover))
-  const [draftDays, setDraftDays] = useState(availableDays)
   const [draftHours, setDraftHours] = useState(availableHours)
   const [draftJph, setDraftJph] = useState(lineJph)
   const [draftGroups, setDraftGroups] = useState<Map<string, string>>(new Map())
@@ -93,14 +92,13 @@ export function ProductionPlanEntryModal({
     setDraftTargets(painted.targets)
     setDraftWip(painted.wip)
     setDraftGroups(painted.groups)
-    setDraftDays(availableDays)
     setDraftHours(availableHours)
     setDraftJph(lineJph)
     setSelected(new Set())
     setTogetherQty('')
     setTogetherWip('')
     setError('')
-  }, [open, planTargets, wipCarryover, availableDays, availableHours, lineJph, models, planYear, saveMonth])
+  }, [open, planTargets, wipCarryover, availableHours, lineJph, models, planYear, saveMonth])
 
   const draftSections = useMemo(
     () => buildPlanSections(models, draftTargets, achievedByModelId, draftWip),
@@ -217,7 +215,7 @@ export function ProductionPlanEntryModal({
           workingDays: existing?.workingDays ?? 0,
           vacationDays: existing?.vacationDays ?? 0,
           overtimeDays: existing?.overtimeDays ?? 0,
-          availableDays: Math.max(0, Math.round(draftDays)),
+          availableDays: Math.max(0, Math.round(availableDays)),
           availableHours: Math.max(0, draftHours),
           lineJph: Math.max(0, draftJph)
         })
@@ -319,14 +317,11 @@ export function ProductionPlanEntryModal({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label={t('productionOrders.workDays.available')}>
                 <input
-                  type="number"
-                  min={0}
-                  step={1}
-                  disabled={!canManage}
-                  className={inputCls()}
-                  value={draftDays || ''}
-                  onChange={e => setDraftDays(Math.max(0, Math.round(Number(e.target.value) || 0)))}
+                  className={`${inputCls()} font-black text-violet-200`}
+                  readOnly
+                  value={String(availableDays)}
                 />
+                <span className="block text-xs text-slate-500">{t('productionOrders.planEntry.availableDaysFromWorkDays')}</span>
               </Field>
               <Field label={t('productionOrders.workDays.availableHours')}>
                 <input

@@ -11,6 +11,8 @@ type CommonFieldsProps = {
   status: WarehouseEquipmentStatus
   notes: string
   warehouses: Warehouse[]
+  showName?: boolean
+  showWarehouse?: boolean
   onChange: (patch: Partial<CommonFieldsProps>) => void
 }
 
@@ -22,6 +24,8 @@ export function WarehouseEquipmentCommonFields({
   status,
   notes,
   warehouses,
+  showName = true,
+  showWarehouse = true,
   onChange
 }: CommonFieldsProps) {
   const { t } = useLang()
@@ -32,21 +36,25 @@ export function WarehouseEquipmentCommonFields({
         <span className="mb-1 block text-xs text-slate-500">{t('warehouses.equipment.cols.code')} *</span>
         <input className={inputCls()} value={code} onChange={e => onChange({ code: e.target.value })} dir="ltr" />
       </label>
-      <label className="block sm:col-span-2">
-        <span className="mb-1 block text-xs text-slate-500">{t('warehouses.equipment.cols.name')}</span>
-        <input className={inputCls()} value={name} onChange={e => onChange({ name: e.target.value })} />
-      </label>
-      <label className="block">
-        <span className="mb-1 block text-xs text-slate-500">{t('warehouses.stock.warehouse')}</span>
-        <select className={inputCls()} value={warehouseId} onChange={e => onChange({ warehouseId: e.target.value })}>
-          <option value="">{t('warehouses.equipment.optional')}</option>
-          {warehouses.map(w => (
-            <option key={w.id} value={w.id}>
-              {w.code} — {w.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      {showName && (
+        <label className="block sm:col-span-2">
+          <span className="mb-1 block text-xs text-slate-500">{t('warehouses.equipment.cols.name')}</span>
+          <input className={inputCls()} value={name} onChange={e => onChange({ name: e.target.value })} />
+        </label>
+      )}
+      {showWarehouse && (
+        <label className="block">
+          <span className="mb-1 block text-xs text-slate-500">{t('warehouses.stock.warehouse')}</span>
+          <select className={inputCls()} value={warehouseId} onChange={e => onChange({ warehouseId: e.target.value })}>
+            <option value="">{t('warehouses.equipment.optional')}</option>
+            {warehouses.map(w => (
+              <option key={w.id} value={w.id}>
+                {w.code} — {w.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label className="block">
         <span className="mb-1 block text-xs text-slate-500">{t('warehouses.equipment.cols.capacity')}</span>
         <input className={inputCls()} value={capacity} onChange={e => onChange({ capacity: e.target.value })} />

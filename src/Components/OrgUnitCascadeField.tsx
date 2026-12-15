@@ -22,6 +22,9 @@ type Props = {
   administrationsOnly?: boolean
   /** Hide inner «إدارة / قسم» labels when the outer field already has a title. */
   hideLevelLabels?: boolean
+  optionCounts?: Record<string, number>
+  /** Keep administration / section / subsection on one wrapping row. */
+  inline?: boolean
 }
 
 /** Cascading administration → section → subsection picker; value is the deepest selected unit id. */
@@ -35,7 +38,9 @@ export function OrgUnitCascadeField({
   showPathPreview = true,
   previewClassName,
   administrationsOnly = false,
-  hideLevelLabels = false
+  hideLevelLabels = false,
+  optionCounts,
+  inline = false
 }: Props) {
   const pickerUnits = useMemo(
     () => (administrationsOnly ? administrationOnlyUnits(units) : units),
@@ -62,7 +67,7 @@ export function OrgUnitCascadeField({
   const hideLabels = hideLevelLabels || administrationsOnly
 
   return (
-    <div className={className ?? (hideLabels ? undefined : 'space-y-2')}>
+    <div className={inline ? className : (className ?? (hideLabels ? undefined : 'space-y-2'))}>
       <FactoryOrgUnitPicker
         units={pickerUnits}
         path={path}
@@ -70,6 +75,9 @@ export function OrgUnitCascadeField({
         emptyLabel={emptyLabel}
         allowEmpty={allowEmpty}
         hideLevelLabels={hideLabels}
+        optionCounts={optionCounts}
+        inline={inline}
+        className={inline ? 'contents' : undefined}
       />
       {showPreview && preview && (
         <p

@@ -109,6 +109,24 @@ export function buildOrgPickerLevels(path: string[], units: FactoryOrgUnit[]): O
   return levels
 }
 
+/** Counts each employee once on their unit and on every ancestor. */
+export function countEmployeesByOrgUnit(
+  employees: { factoryOrgUnitId: string | null | undefined }[],
+  units: FactoryOrgUnit[]
+): Record<string, number> {
+  const counts: Record<string, number> = {}
+  for (const unit of units) counts[unit.id] = 0
+  for (const employee of employees) {
+    const seen = new Set<string>()
+    for (const id of orgPathFromLeaf(employee.factoryOrgUnitId, units)) {
+      if (seen.has(id) || counts[id] == null) continue
+      seen.add(id)
+      counts[id] += 1
+    }
+  }
+  return counts
+}
+
 export function employeeMatchesOrgFilter(
   employeeOrgUnitId: string | null | undefined,
   filterUnitId: string,

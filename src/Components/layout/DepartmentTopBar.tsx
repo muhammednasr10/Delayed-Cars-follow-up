@@ -10,8 +10,15 @@ import type { DepartmentId } from '../../Types/navigation'
 import { SETTINGS_STATIONS_SUB_TAB_ORDER } from '../../Types/navigation'
 import { NavTabButton } from './NavTabButton'
 
-/** أقسام تظهر صفحاتها في الشريط العلوي — التخطيط له تبويبات داخل الصفحة فلا يُكرَّر هنا */
-const IMPLEMENTED_DEPARTMENTS = new Set<DepartmentId>(['production', 'engineering', 'warehouses', 'quality', 'hr'])
+/** أقسام تظهر صفحاتها كصف تبويبات تحت اسم القسم في الشريط العلوي */
+const IMPLEMENTED_DEPARTMENTS = new Set<DepartmentId>([
+  'production',
+  'planning',
+  'engineering',
+  'warehouses',
+  'quality',
+  'hr'
+])
 
 export function DepartmentTopBar() {
   const { t } = useLang()

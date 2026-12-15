@@ -38,9 +38,19 @@ export function volumeM3FromCm(lengthCm: string, widthCm: string, heightCm: stri
   return fixed.replace(/\.?0+$/, '') || '0'
 }
 
+export function isBothPartDirection(value: string): boolean {
+  const compact = value.replace(/\s+/g, '')
+  const u = value.toUpperCase().replace(/\s+/g, '')
+  if (compact === 'ي/ش' || compact === 'ش/ي' || compact === 'يمينوشمال' || compact === 'شمالويمين') return true
+  if (compact === 'يمين/شمال' || compact === 'شمال/يمين') return true
+  if (/^(RL|LR|RH\/LH|LH\/RH|R\/L|L\/R)$/.test(u)) return true
+  return /يمين/.test(value) && /شمال/.test(value)
+}
+
 export function normalizePartDirection(value: string | null | undefined): string {
   const s = String(value ?? '').trim()
   if (!s) return ''
+  if (isBothPartDirection(s)) return 'ي/ش'
   const u = s.toUpperCase()
   if (u === 'ي' || u === 'Y' || u === 'R' || u === 'RH' || u === 'RIGHT' || s === 'يمين') return 'ي'
   if (u === 'ش' || u === 'SH' || u === 'L' || u === 'LH' || u === 'LEFT' || s === 'شمال') return 'ش'
@@ -67,8 +77,80 @@ export function withComputedVolumes(logistics: BomIplLogistics): BomIplLogistics
   }
 }
 
+const CUSTOM_PACKING_KEY = 'bom_custom_packing_methods_v1'
+const CUSTOM_LAUNCH_KEY = 'bom_custom_launch_points_v1'
+
+/** وزن الجزء = وزن الكرتونة ÷ الكمية في الكرتونة. */
+export function partWeightFromCarton(cartonWeight: string, cartonQty: string): string {
+  const weight = Number(String(cartonWeight).replace(/,/g, '').trim())
+  const qty = Number(String(cartonQty).replace(/,/g, '').trim())
+  if (!(weight > 0) || !(qty > 0)) return ''
+  const value = Math.round((weight / qty) * 1000) / 1000
+  return String(value)
+}
+
+export function withDerivedFeedingFields(card: BomIplFeedingCard): BomIplFeedingCard {
+  return {
+    ...card,
+    ...withComputedVolumes(card),
+    part_weight: partWeightFromCarton(card.carton_weight, card.carton_qty),
+    packing_volume: volumeM3FromCm(card.packing_length, card.packing_width, card.packing_height)
+  }
+}
+
+function loadStoredNames(key: string): string[] {
+  try {
+    const raw = localStorage.getItem(key)
+    const parsed = raw ? (JSON.parse(raw) as unknown) : []
+    if (!Array.isArray(parsed)) return []
+    return parsed.map(item => String(item).trim()).filter(Boolean)
+  } catch {
+    return []
+  }
+}
+
+function rememberStoredName(key: string, name: string): string[] {
+  const trimmed = name.trim()
+  if (!trimmed) return loadStoredNames(key)
+  const next = [...new Set([...loadStoredNames(key), trimmed])]
+  try {
+    localStorage.setItem(key, JSON.stringify(next))
+  } catch {
+    /* ignore quota */
+  }
+  return next
+}
+
+export function loadCustomPackingMethods(): string[] {
+  return loadStoredNames(CUSTOM_PACKING_KEY)
+}
+
+export function rememberCustomPackingMethod(name: string): string[] {
+  return rememberStoredName(CUSTOM_PACKING_KEY, name)
+}
+
+export function loadCustomLaunchPoints(): string[] {
+  return loadStoredNames(CUSTOM_LAUNCH_KEY)
+}
+
+export function rememberCustomLaunchPoint(name: string): string[] {
+  return rememberStoredName(CUSTOM_LAUNCH_KEY, name)
+}
+
 export type BomIplFeedingCard = BomIplLogistics & {
   stopper_type: 'line_stopper' | 'car_stopper' | 'non_stopper'
+  /** تصنيف الجزء */
+  part_class: string
+  /** سعة الخط بالأجزاء */
+  line_capacity_parts: string
+  /** رقم الرف */
+  shelf_no: string
+  /** نقطة الإنطلاق */
+  launch_point: string
+  packing_length: string
+  packing_width: string
+  packing_height: string
+  packing_volume: string
 }
 
 export function emptyIplFeedingCard(): BomIplFeedingCard {
@@ -90,7 +172,15 @@ export function emptyIplFeedingCard(): BomIplFeedingCard {
       rack_height: DEFAULT_RACK_HEIGHT_CM,
       rack_size: ''
     }),
-    stopper_type: 'non_stopper'
+    stopper_type: 'non_stopper',
+    part_class: '',
+    line_capacity_parts: '',
+    shelf_no: '',
+    launch_point: '',
+    packing_length: '',
+    packing_width: '',
+    packing_height: '',
+    packing_volume: ''
   }
 }
 
@@ -106,7 +196,14 @@ export function iplFeedingHasContent(card: BomIplFeedingCard | undefined): boole
     card.part_height,
     card.part_weight,
     card.carton_weight,
-    card.rack_code
+    card.rack_code,
+    card.part_class,
+    card.line_capacity_parts,
+    card.shelf_no,
+    card.launch_point,
+    card.packing_length,
+    card.packing_width,
+    card.packing_height
   ].some(v => String(v ?? '').trim().length > 0)
 }
 
@@ -122,12 +219,57 @@ export function pickRichestBomItemForFeeding(items: BomItemDetail[]): BomItemDet
 }
 
 export function iplFeedingCardFromBomItem(
-  item: Pick<BomItemDetail, keyof BomIplLogistics | 'side' | 'position' | 'stopper_type'>
+  item: Pick<
+    BomItemDetail,
+    keyof BomIplLogistics | 'side' | 'position' | 'stopper_type' | 'bom_classification' | 'raw_data'
+  >
 ): BomIplFeedingCard {
   const logistics = iplLogisticsFromBomItem(item)
   const stopper = item.stopper_type
   const stopper_type = stopper === 'line_stopper' || stopper === 'car_stopper' ? stopper : 'non_stopper'
-  return { ...logistics, stopper_type }
+  return {
+    ...logistics,
+    stopper_type,
+    part_class: item.bom_classification?.trim() || '',
+    line_capacity_parts: pickRaw(
+      item.raw_data,
+      'rack_qty',
+      'line_capacity',
+      'سعة_الخط',
+      'سعة الخط',
+      'سعة_الراك',
+      'سعة الراك',
+      'rack_capacity'
+    ),
+    shelf_no: pickRaw(item.raw_data, 'shelf', 'shelf_no', 'shelf_number', 'رقم_الرف', 'رقم الرف', 'bin', 'rack_shelf'),
+    launch_point: pickRaw(
+      item.raw_data,
+      'launch_point',
+      'start_point',
+      'نقطة_الإنطلاق',
+      'نقطة الإنطلاق',
+      'نقطة_الانطلاق',
+      'نقطة الانطلاق'
+    ),
+    ...packingDimensionsFromRaw(item.raw_data)
+  }
+}
+
+function packingDimensionsFromRaw(raw?: Record<string, string> | null): Pick<
+  BomIplFeedingCard,
+  'packing_length' | 'packing_width' | 'packing_height' | 'packing_volume'
+> {
+  const packing_length = exactRaw(raw, 'packing_length', 'طول_الباكينج', 'طول الباكينج')
+  const packing_width = exactRaw(raw, 'packing_width', 'عرض_الباكينج', 'عرض الباكينج')
+  const packing_height = exactRaw(raw, 'packing_height', 'ارتفاع_الباكينج', 'ارتفاع الباكينج')
+  return {
+    packing_length,
+    packing_width,
+    packing_height,
+    packing_volume:
+      volumeM3FromCm(packing_length, packing_width, packing_height) ||
+      exactRaw(raw, 'packing_volume', 'حجم_الباكينج', 'حجم الباكينج')
+  }
 }
 
 export type BomIplLogisticsInput = {
@@ -140,6 +282,20 @@ function normKey(k: string): string {
     .toLowerCase()
     .replace(/[\s_.]+/g, '_')
     .replace(/[()]/g, '')
+}
+
+function exactRaw(raw: Record<string, string> | null | undefined, ...candidates: string[]): string {
+  if (!raw) return ''
+  const map = new Map<string, string>()
+  for (const [key, value] of Object.entries(raw)) {
+    const text = String(value ?? '').trim()
+    if (text) map.set(normKey(key), text)
+  }
+  for (const candidate of candidates) {
+    const hit = map.get(normKey(candidate))
+    if (hit) return hit
+  }
+  return ''
 }
 
 function pickRaw(raw: Record<string, string> | null | undefined, ...candidates: string[]): string {
@@ -225,27 +381,32 @@ export function iplLogisticsFromBomItem(
     | 'carton_qty'
     | 'part_weight'
     | 'carton_weight'
+    | 'raw_data'
   >
 ): BomIplLogistics {
-  const rack_length = item.rack_length?.trim() || DEFAULT_RACK_LENGTH_CM
-  const rack_width = item.rack_width?.trim() || DEFAULT_RACK_WIDTH_CM
-  const rack_height = item.rack_height?.trim() || DEFAULT_RACK_HEIGHT_CM
+  const raw = item.raw_data
+  const rack_length = item.rack_length?.trim() || exactRaw(raw, 'rack_length') || DEFAULT_RACK_LENGTH_CM
+  const rack_width = item.rack_width?.trim() || exactRaw(raw, 'rack_width') || DEFAULT_RACK_WIDTH_CM
+  const rack_height = item.rack_height?.trim() || exactRaw(raw, 'rack_height') || DEFAULT_RACK_HEIGHT_CM
+  const packingRaw = exactRaw(raw, 'packing', 'باكينج')
   const base: BomIplLogistics = {
-    part_length: item.part_length?.trim() || '',
-    part_width: item.part_width?.trim() || '',
-    part_height: item.part_height?.trim() || '',
-    part_volume: item.part_volume?.trim() || '',
-    feeding_method: item.feeding_method?.trim() || '',
-    packing: normalizePackingType(item.packing) || item.packing?.trim() || '',
-    part_direction: normalizePartDirection(item.part_direction || item.side || item.position),
-    carton_qty: item.carton_qty?.trim() || '',
-    part_weight: item.part_weight?.trim() || '',
-    carton_weight: item.carton_weight?.trim() || '',
-    rack_code: item.rack_code?.trim() || '',
+    part_length: item.part_length?.trim() || exactRaw(raw, 'part_length', 'طول_الجزء') || '',
+    part_width: item.part_width?.trim() || exactRaw(raw, 'part_width', 'عرض_الجزء') || '',
+    part_height: item.part_height?.trim() || exactRaw(raw, 'part_height', 'ارتفاع_الجزء') || '',
+    part_volume: item.part_volume?.trim() || exactRaw(raw, 'part_volume', 'حجم_الجزء') || '',
+    feeding_method: item.feeding_method?.trim() || exactRaw(raw, 'feeding_method', 'طريقة_التغذية', 'طريقة التغذية') || '',
+    packing: normalizePackingType(item.packing) || item.packing?.trim() || normalizePackingType(packingRaw) || packingRaw || '',
+    part_direction: normalizePartDirection(
+      item.part_direction || item.side || item.position || exactRaw(raw, 'part_direction', 'اتجاه_الجزء')
+    ),
+    carton_qty: item.carton_qty?.trim() || exactRaw(raw, 'carton_qty', 'الكمية_في_الكرتونة', 'الكمية في الكرتونة') || '',
+    part_weight: item.part_weight?.trim() || exactRaw(raw, 'part_weight', 'وزن_الجزء') || '',
+    carton_weight: item.carton_weight?.trim() || exactRaw(raw, 'carton_weight', 'وزن_الكرتونة', 'وزن الكرتونة') || '',
+    rack_code: item.rack_code?.trim() || exactRaw(raw, 'rack_code', 'الراك') || '',
     rack_length,
     rack_width,
     rack_height,
-    rack_size: item.rack_size?.trim() || ''
+    rack_size: item.rack_size?.trim() || exactRaw(raw, 'rack_size', 'حجم_الراك') || ''
   }
   return withComputedVolumes(base)
 }

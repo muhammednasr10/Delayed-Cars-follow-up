@@ -1,17 +1,19 @@
 import type { Employee } from '../Types/employee'
 import type { MissionLeaderboardRow, TeamMission } from '../Types/mission'
 
-export function missionInCompletedMonth(mission: TeamMission, year: number, month: number): boolean {
+export function missionCompletedInRange(mission: TeamMission, from: string, to: string): boolean {
   if (mission.status !== 'completed' || !mission.completedAt) return false
-  const d = new Date(mission.completedAt)
-  return d.getFullYear() === year && d.getMonth() + 1 === month
+  const completed = new Date(mission.completedAt)
+  if (Number.isNaN(completed.getTime())) return false
+  const day = `${completed.getFullYear()}-${String(completed.getMonth() + 1).padStart(2, '0')}-${String(completed.getDate()).padStart(2, '0')}`
+  return day >= from && day <= to
 }
 
 export function computeMissionLeaderboard(
   missions: TeamMission[],
   employees: Employee[],
-  year: number,
-  month: number
+  from: string,
+  to: string
 ): MissionLeaderboardRow[] {
   const completedByEmployee = new Map<string, number>()
   const activeByEmployee = new Map<string, number>()
@@ -19,7 +21,7 @@ export function computeMissionLeaderboard(
   for (const m of missions) {
     const ids = m.assigneeIds.length > 0 ? m.assigneeIds : [m.assigneeId]
     if (m.status === 'completed') {
-      if (missionInCompletedMonth(m, year, month)) {
+      if (missionCompletedInRange(m, from, to)) {
         for (const id of ids) {
           completedByEmployee.set(id, (completedByEmployee.get(id) ?? 0) + 1)
         }

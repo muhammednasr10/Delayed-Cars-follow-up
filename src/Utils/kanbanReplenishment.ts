@@ -21,7 +21,11 @@ export function computeKanbanPart(part: KanbanPartInput, basis: KanbanCalculatio
 
   const replenishmentFreqMinutes = rackCoverageMinutes
 
-  const leadDemand = consumptionPerMinute * basis.warehouseLeadTimeMin
+  const efficiency = basis.feedingEfficiencyPct > 0 ? Math.min(100, basis.feedingEfficiencyPct) / 100 : 1
+  const workMinutes = basis.workMinutes > 0 ? basis.workMinutes : basis.shiftHours * 60
+  const effectiveWorkMinutes = workMinutes * efficiency
+  const leadMinutes = basis.warehouseLeadTimeMin + Math.max(0, basis.cartonDropMinutes || 0)
+  const leadDemand = consumptionPerMinute * leadMinutes
   const reorderPointQty = Math.ceil(basis.safetyFactor * leadDemand)
   const safetyStockQty = Math.ceil(basis.safetyFactor * leadDemand * 0.5)
 
@@ -29,7 +33,7 @@ export function computeKanbanPart(part: KanbanPartInput, basis: KanbanCalculatio
   const tripsPerRackRefill = unitsPerTrip > 0 ? ceilDiv(part.rackQty, unitsPerTrip) : 1
 
   const replenishmentsPerShift =
-    replenishmentFreqMinutes > 0 ? Math.floor((basis.shiftHours * 60) / replenishmentFreqMinutes) : 0
+    replenishmentFreqMinutes > 0 ? Math.floor(effectiveWorkMinutes / replenishmentFreqMinutes) : 0
 
   const lotProductionHours = jph > 0 ? basis.lotSize / jph : 0
 

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarDays } from 'lucide-react'
+import { useAppPeriod } from '../Context/AppPeriodContext'
+import { dateInPeriod } from '../Utils/appPeriod'
 import { useLineSection } from '../hooks/useLineSection'
 import { useProductivityWriteScope } from '../hooks/useProductivityWriteScope'
 import { useVehicles } from '../Context/VehiclesContext'
 import { useLang } from '../i18n/LanguageContext'
-import { inputCls } from '../Components/FormField'
 import {
   buildExitMonthGrid,
   buildModelColumns,
@@ -25,11 +26,6 @@ const cell = 'table-cell text-center align-middle'
 const stickyCell = `${cell} sticky start-0 z-10 bg-slate-900`
 const stickyHead = `${cell} sticky start-0 z-20 bg-slate-950`
 
-function currentYm(): { year: number; month: number } {
-  const d = new Date()
-  return { year: d.getFullYear(), month: d.getMonth() + 1 }
-}
-
 function columnKey(col: ModelColumn): string {
   return `family:${col.familyId}`
 }
@@ -40,9 +36,9 @@ export function ExitProductivityMonthlyTab() {
   const { canEditExit: canManage } = useProductivityWriteScope()
   const { vehicles } = useVehicles()
 
-  const init = currentYm()
-  const [year, setYear] = useState(init.year)
-  const [month, setMonth] = useState(init.month)
+  const period = useAppPeriod()
+  const year = period.year
+  const month = period.month
   const [models, setModels] = useState<Awaited<ReturnType<typeof getVehicleModels>>>([])
   const [grid, setGrid] = useState<Map<string, number>>(new Map())
   const [loading, setLoading] = useState(false)
@@ -51,8 +47,10 @@ export function ExitProductivityMonthlyTab() {
   const [success, setSuccess] = useState('')
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const monthValue = `${year}-${String(month).padStart(2, '0')}`
-  const dates = useMemo(() => listDatesInMonth(year, month), [year, month])
+  const dates = useMemo(
+    () => listDatesInMonth(year, month).filter(workDate => dateInPeriod(workDate, period)),
+    [year, month, period]
+  )
   const modelRows = useMemo(() => productivityModelRows(models), [models])
   const columns = useMemo(() => buildModelColumns(models), [models])
   const { reasonsByDate, setReason, flushSave } = useProductivityDelayReasons('exit', year, month, canManage)
@@ -180,21 +178,6 @@ export function ExitProductivityMonthlyTab() {
             </div>
           </div>
           <div className="flex flex-wrap items-end gap-2">
-            <label className="block">
-              <span className="mb-1 block text-xs font-bold text-slate-400">{t('productivity.exitMonthly.month')}</span>
-              <input
-                type="month"
-                className={inputCls()}
-                value={monthValue}
-                onChange={e => {
-                  const [y, m] = e.target.value.split('-').map(Number)
-                  if (y && m) {
-                    setYear(y)
-                    setMonth(m)
-                  }
-                }}
-              />
-            </label>
             {canManage && (
               <button
                 type="button"

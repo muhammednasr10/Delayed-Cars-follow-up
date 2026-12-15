@@ -111,6 +111,11 @@ export type AttendanceSubTab = 'monthly' | 'yearly' | 'today' | 'report'
 
 export const ATTENDANCE_SUB_TABS: AttendanceSubTab[] = ['monthly', 'yearly', 'today', 'report']
 
+/** تبويبات قسم الموارد البشرية */
+export const HR_TAB_ORDER = ['current', 'former', 'headcount'] as const
+
+export type HrTab = (typeof HR_TAB_ORDER)[number]
+
 /** تبويبات قسم التخطيط */
 export const PLANNING_TAB_ORDER = ['plan', 'workDays', 'tracking', 'orders'] as const
 
@@ -124,6 +129,8 @@ export type PlanScope = (typeof PLAN_SCOPE_ORDER)[number]
 export type WarehousesTab = 'home' | 'currentStock' | 'feeding' | 'equipment'
 
 export type WarehousesFeedingSubTab = 'plan' | 'actual' | 'kanban'
+
+export type WarehousesFeedingPlanSubTab = 'ipl' | 'trips'
 
 export type WarehousesEquipmentSubTab = 'racks' | 'carts'
 

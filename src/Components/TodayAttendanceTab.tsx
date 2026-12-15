@@ -550,6 +550,7 @@ export function TodayAttendanceTab({ employees, canManage, onSaved }: Props) {
       <TodayAttendanceSummary
         rows={rows}
         employees={activeEmployees}
+        rosterEmployees={employees}
         loading={loading}
         officialHoliday={isHolidayPlanDay(todayPlanDayType)}
       />

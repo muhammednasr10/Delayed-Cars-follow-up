@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useAppPeriod } from '../Context/AppPeriodContext'
 import { useCanManageProduction } from './useCanManageProduction'
 import { useVehicles } from '../Context/VehiclesContext'
 import { useLang } from '../i18n/LanguageContext'
@@ -21,7 +22,12 @@ import { getVehicleColors, getVehicleModels } from '../services/settingsService'
 import { chassisRangeCount, vinInChassisRange } from '../Utils/chassisRange'
 import { getProductionPlanWorkDays } from '../services/productionPlanWorkDaysService'
 import { computeTaktMinutes } from '../Utils/productionLineRate'
-import { buildMonthWorkDayRows, completedWorkThroughDate, elapsedWorkTotals } from '../Utils/productionPlanWorkDayDaily'
+import {
+  availableDaysFromRows,
+  buildMonthWorkDayRows,
+  completedWorkThroughDate,
+  elapsedWorkTotals
+} from '../Utils/productionPlanWorkDayDaily'
 import { localTodayIso } from '../Utils/planningDailyTracking'
 import {
   buildAchievedByModelIdFromExitRecords,
@@ -42,11 +48,6 @@ import { buildOrdersExportRows, buildPlanSummaryExportRows } from '../Utils/plan
 import type { ProductionOrder, ProductionOrderColorInput } from '../Types/production'
 import type { VehicleColor, VehicleModel } from '../Types/settings'
 import type { VehicleOverview } from '../Types/vehicle'
-
-function currentYm(): { year: number; month: number } {
-  const d = new Date()
-  return { year: d.getFullYear(), month: d.getMonth() + 1 }
-}
 
 function toDatetimeLocalValue(iso: string | null | undefined): string {
   if (!iso) return ''
@@ -71,9 +72,9 @@ export function useProductionPlanOrders(view: 'plan' | 'orders') {
   const canManage = useCanManageProduction()
   const { vehicles, refresh: refreshVehicles } = useVehicles()
 
-  const initYm = currentYm()
-  const [planYear, setPlanYear] = useState(initYm.year)
-  const [planMonth, setPlanMonth] = useState(initYm.month)
+  const period = useAppPeriod()
+  const planYear = period.year
+  const planMonth = period.month
   const [orders, setOrders] = useState<ProductionOrder[]>([])
   const [models, setModels] = useState<VehicleModel[]>([])
   const [vehicleColors, setVehicleColors] = useState<VehicleColor[]>([])
@@ -246,10 +247,11 @@ export function useProductionPlanOrders(view: 'plan' | 'orders') {
       setPlanTargets(painted.targets)
       setPlanGroupByModel(painted.groups)
       setWipCarryover(painted.wip)
-      setAvailableDays(workConfig?.availableDays ?? 0)
+      const monthRows = buildMonthWorkDayRows(planYear, planMonth, savedWorkDays)
+      setAvailableDays(view === 'plan' ? availableDaysFromRows(monthRows) : (workConfig?.availableDays ?? 0))
       setAvailableHours(workConfig?.availableHours ?? 0)
       const elapsed = elapsedWorkTotals(
-        buildMonthWorkDayRows(planYear, planMonth, savedWorkDays),
+        monthRows,
         completedWorkThroughDate(planYear, planMonth, localTodayIso())
       )
       setActualWorkDays(elapsed.days)
@@ -449,9 +451,7 @@ export function useProductionPlanOrders(view: 'plan' | 'orders') {
     t,
     canManage,
     planYear,
-    setPlanYear,
     planMonth,
-    setPlanMonth,
     orders: visibleOrders,
     allOrders: orders,
     models,

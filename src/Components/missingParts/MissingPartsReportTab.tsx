@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useAppPeriod } from '../../Context/AppPeriodContext'
 import { useLang } from '../../i18n/LanguageContext'
 import type { MissingPartDetail } from '../../Types/missingPart'
 import type { MpLookupOption } from '../../Types/mpLookup'
@@ -95,11 +96,23 @@ function groupVehicles(
 
 export function MissingPartsReportTab({ mode, items, reasons, departments, loading, canExport }: Props) {
   const { t, lang } = useLang()
-  const [day, setDay] = useState(todayLocalDayKey)
-  const [dateFrom, setDateFrom] = useState('')
-  const [dateTo, setDateTo] = useState('')
+  const period = useAppPeriod()
+  const [day, setDay] = useState(() => {
+    const today = todayLocalDayKey()
+    return today >= period.from && today <= period.to ? today : period.to
+  })
+  const dateFrom = period.from
+  const dateTo = period.to
   const [models, setModels] = useState<VehicleModel[]>([])
   const activityDay = shiftDayKey(day, -1)
+
+  useEffect(() => {
+    setDay(current => {
+      if (current >= period.from && current <= period.to) return current
+      const today = todayLocalDayKey()
+      return today >= period.from && today <= period.to ? today : period.to
+    })
+  }, [period.from, period.to])
 
   useEffect(() => {
     if (mode !== 'reportDaily') return
@@ -268,8 +281,7 @@ export function MissingPartsReportTab({ mode, items, reasons, departments, loadi
                 max={dateTo || undefined}
                 onChange={e => {
                   const next = e.target.value
-                  setDateFrom(next)
-                  if (dateTo && next && next > dateTo) setDateTo(next)
+                  if (next) period.setRange(next, dateTo && next > dateTo ? next : dateTo)
                 }}
                 aria-label={t('mp.filterDateFrom')}
               />
@@ -283,8 +295,7 @@ export function MissingPartsReportTab({ mode, items, reasons, departments, loadi
                 min={dateFrom || undefined}
                 onChange={e => {
                   const next = e.target.value
-                  setDateTo(next)
-                  if (dateFrom && next && next < dateFrom) setDateFrom(next)
+                  if (next) period.setRange(dateFrom && next < dateFrom ? next : dateFrom, next)
                 }}
                 aria-label={t('mp.filterDateTo')}
               />

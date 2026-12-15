@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useAppPeriod } from '../Context/AppPeriodContext'
+import { dateInPeriod, monthsInPeriod } from '../Utils/appPeriod'
 import {
   getModelPlanTargets,
   getYearMonthlyPlanTargets,
@@ -8,7 +10,7 @@ import {
 import { getExitProductivityMonth, getExitProductivityYear } from '../services/exitProductivityService'
 import { getProductionPlanWorkDays } from '../services/productionPlanWorkDaysService'
 import { getProductionPlanWorkDaysMonth } from '../services/productionPlanWorkDayDailyService'
-import { buildMonthWorkDayRows, completedWorkThroughDate } from '../Utils/productionPlanWorkDayDaily'
+import { availableDaysFromRows, buildMonthWorkDayRows, completedWorkThroughDate } from '../Utils/productionPlanWorkDayDaily'
 import { localTodayIso } from '../Utils/planningDailyTracking'
 import { planEfficiencyAgainstElapsedDays, planEfficiencyAgainstFullMonth } from '../Utils/productivityEfficiency'
 import { getVehicleModels } from '../services/settingsService'
@@ -31,17 +33,6 @@ export type PlanFamilySummaryRow = {
   label: string
   planned: number
   achieved: number
-}
-
-function currentYm(): { year: number; month: number; monthValue: string } {
-  const d = new Date()
-  const year = d.getFullYear()
-  const month = d.getMonth() + 1
-  return {
-    year,
-    month,
-    monthValue: `${year}-${String(month).padStart(2, '0')}`
-  }
 }
 
 function familyRowsFromSections(sections: PlanSection[]): PlanFamilySummaryRow[] {
@@ -78,8 +69,8 @@ export type ProductionPlanHubStats = {
   loading: boolean
 }
 
-const emptyStats = (): ProductionPlanHubStats => {
-  const { year, month, monthValue } = currentYm()
+const emptyStats = (year: number, month: number): ProductionPlanHubStats => {
+  const monthValue = `${year}-${String(month).padStart(2, '0')}`
   return {
     year,
     month,
@@ -103,19 +94,24 @@ const emptyStats = (): ProductionPlanHubStats => {
 }
 
 export function useProductionPlanHubStats(refreshKey = 0): ProductionPlanHubStats {
-  const [stats, setStats] = useState<ProductionPlanHubStats>(emptyStats)
+  const period = useAppPeriod()
+  const year = period.year
+  const month = period.month
+  const monthValue = `${year}-${String(month).padStart(2, '0')}`
+  const [stats, setStats] = useState<ProductionPlanHubStats>(() => emptyStats(year, month))
 
   useEffect(() => {
     let cancelled = false
-    const { year, month, monthValue } = currentYm()
-    setStats(prev => ({ ...prev, loading: true }))
+    setStats(prev => ({ ...prev, loading: true, year, month, monthValue }))
 
     void Promise.all([
       getVehicleModels().catch(() => []),
       getModelPlanTargets(year, month).catch(() => []),
       getYearMonthlyPlanTargets(year).catch(() => []),
       getExitProductivityYear(year).catch(() => []),
-      getExitProductivityMonth(year, month).catch(() => []),
+      Promise.all(
+        monthsInPeriod(period).map(item => getExitProductivityMonth(item.year, item.month).catch(() => []))
+      ).then(lists => lists.flat()),
       getProductionPlanWorkDays(year, month).catch(() => null),
       getProductionPlanWorkDaysMonth(year, month).catch(() => [])
     ])
@@ -127,7 +123,8 @@ export function useProductionPlanHubStats(refreshKey = 0): ProductionPlanHubStat
           wipCarryoverMap(dbTargets),
           readPlanBundles(year, month)
         )
-        const achievedByModelId = buildAchievedByModelIdFromExitRecords(monthExitRows)
+        const exitRows = monthExitRows.filter(row => dateInPeriod(row.workDate, period))
+        const achievedByModelId = buildAchievedByModelIdFromExitRecords(exitRows)
         const planSections = onlyActiveParentSections(
           buildPlanSections(
             models,
@@ -148,7 +145,8 @@ export function useProductionPlanHubStats(refreshKey = 0): ProductionPlanHubStat
 
         const planned = sumPlanSectionsPlanned(planSections)
         const achieved = sumPlanSectionsAchieved(planSections)
-        const workDayRows = buildMonthWorkDayRows(year, month, savedWorkDays).map(row => ({
+        const monthRows = buildMonthWorkDayRows(year, month, savedWorkDays)
+        const workDayRows = monthRows.map(row => ({
           workDate: row.workDate,
           dayType: row.dayType,
           plannedHours: row.plannedHours
@@ -174,7 +172,7 @@ export function useProductionPlanHubStats(refreshKey = 0): ProductionPlanHubStat
           annualAchieved,
           annualProgress: planProgressPercent(annualPlanned, annualAchieved),
           annualFamilies,
-          availableDays: workConfig?.availableDays ?? 0,
+          availableDays: availableDaysFromRows(monthRows),
           availableHours: workConfig?.availableHours ?? 0,
           lineJph,
           taktLabel: taktMinutes != null ? formatTaktMinutes(taktMinutes) : '—',
@@ -183,13 +181,13 @@ export function useProductionPlanHubStats(refreshKey = 0): ProductionPlanHubStat
       })
       .catch(() => {
         if (cancelled) return
-        setStats({ ...emptyStats(), loading: false })
+        setStats({ ...emptyStats(year, month), loading: false })
       })
 
     return () => {
       cancelled = true
     }
-  }, [refreshKey])
+  }, [refreshKey, year, month, monthValue, period])
 
   return stats
 }

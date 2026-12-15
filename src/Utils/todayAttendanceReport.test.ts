@@ -41,4 +41,16 @@ describe('buildTodayAttendanceReport', () => {
     expect(report.groups.some(row => row.group === 'other')).toBe(true)
     expect(report.total).toMatchObject({ total: 6, efficiency: 50 })
   })
+
+  it('uses the planned headcount as the efficiency denominator', () => {
+    const report = buildTodayAttendanceReport(
+      [
+        { group: 'trimA', status: 'present' },
+        { group: 'trimA', status: 'late' }
+      ],
+      { trimA: 8 }
+    )
+    expect(report.groups.find(row => row.group === 'trimA')).toMatchObject({ total: 8, efficiency: 25 })
+    expect(report.total).toMatchObject({ total: 8, efficiency: 25 })
+  })
 })

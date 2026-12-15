@@ -1,22 +1,11 @@
 import { useEffect, useState } from 'react'
+import { useAppPeriod } from '../Context/AppPeriodContext'
 import { getDamagedParts } from '../services/damagedPartsService'
 import { getModelPlanTargets } from '../services/modelProductionPlanService'
 import { getProductionOrders } from '../services/productionOrdersService'
 import { getProductionPlanWorkDays } from '../services/productionPlanWorkDaysService'
 import { getScratches } from '../services/scratchesService'
 import { supabase } from '../lib/supabase'
-
-function currentYm() {
-  const d = new Date()
-  return { year: d.getFullYear(), month: d.getMonth() + 1 }
-}
-
-function monthBounds(year: number, month: number) {
-  const start = `${year}-${String(month).padStart(2, '0')}-01`
-  const last = new Date(year, month, 0).getDate()
-  const end = `${year}-${String(month).padStart(2, '0')}-${String(last).padStart(2, '0')}`
-  return { start, end }
-}
 
 function inMonth(iso: string | null | undefined, start: string, end: string): boolean {
   if (!iso) return false
@@ -57,6 +46,7 @@ async function damagedCostByPartIds(partIds: string[]): Promise<Map<string, numb
 }
 
 export function useHomeMonthStats(refreshKey = 0) {
+  const period = useAppPeriod()
   const [plannedVehicles, setPlannedVehicles] = useState(0)
   const [workHours, setWorkHours] = useState(0)
   const [ordersWorked, setOrdersWorked] = useState(0)
@@ -67,8 +57,7 @@ export function useHomeMonthStats(refreshKey = 0) {
 
   useEffect(() => {
     let cancelled = false
-    const { year, month } = currentYm()
-    const { start, end } = monthBounds(year, month)
+    const { year, month, from: start, to: end } = period
     setLoading(true)
 
     void Promise.all([
@@ -114,7 +103,7 @@ export function useHomeMonthStats(refreshKey = 0) {
     return () => {
       cancelled = true
     }
-  }, [refreshKey])
+  }, [refreshKey, period])
 
   return {
     plannedVehicles,

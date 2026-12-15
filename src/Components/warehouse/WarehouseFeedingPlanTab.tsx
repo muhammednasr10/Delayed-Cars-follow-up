@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CalendarDays, Play, Route, ShoppingCart, TableProperties } from 'lucide-react'
+import { CalendarDays, Play } from 'lucide-react'
 import { useLang } from '../../i18n/LanguageContext'
+import { useNavigation } from '../../Context/NavigationContext'
 import { EmptyState } from '../EmptyState'
-import { NavTabButton } from '../layout/NavTabButton'
-import { WarehouseFeedingPlanForm, useFeedingPlanFormState } from './WarehouseFeedingPlanForm'
+import { WarehouseFeedingPlanForm } from './feeding/WarehouseFeedingPlanForm'
+import { useFeedingPlanFormState } from './feeding/useFeedingPlanFormState'
 import { WarehouseFeedingPlanTripsTab } from './WarehouseFeedingPlanTripsTab'
-import { WarehouseFeedingPlanCartsTab } from './WarehouseFeedingPlanCartsTab'
-import { buildFeedingModelOptionGroups } from '../../Utils/iplBomLogistics'
 import { parseIplPlanLines } from './feedingShared'
 import {
   cancelWarehouseFeedingPlan,
   createWarehouseFeedingPlan,
   executeWarehouseFeedingPlan,
-  getWarehouseFeedingPlans
+  getWarehouseFeedingPlans,
+  saveFixedWarehouseFeedingPlan
 } from '../../services/warehouseService'
 import type { Warehouse, WarehouseFeedingPlan } from '../../Types/warehouse'
 import type { Station, VehicleModel } from '../../Types/settings'
@@ -31,25 +31,15 @@ const STATUS_TONE: Record<string, string> = {
   cancelled: 'bg-slate-700 text-slate-400'
 }
 
-type PlanSubTab = 'ipl' | 'trips' | 'carts'
-
 export function WarehouseFeedingPlanTab({ warehouses, models, stations, canManage, notify }: Props) {
   const { t } = useLang()
+  const nav = useNavigation()
+  const planSubTab = nav.warehousesFeedingPlanSubTab
   const [plans, setPlans] = useState<WarehouseFeedingPlan[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
-  const [planSubTab, setPlanSubTab] = useState<PlanSubTab>('ipl')
 
   const form = useFeedingPlanFormState(warehouses, models)
-
-  const modelOptionGroups = useMemo(
-    () =>
-      buildFeedingModelOptionGroups(models, {
-        other: t('warehouses.feeding.iplOtherModels'),
-        flat: t('warehouses.feeding.pickModel')
-      }),
-    [models, t]
-  )
 
   const modelPlans = useMemo(() => {
     if (!form.variantId) return []
@@ -87,7 +77,7 @@ export function WarehouseFeedingPlanTab({ warehouses, models, stations, canManag
     }
     setBusy(true)
     try {
-      await createWarehouseFeedingPlan({
+      await saveFixedWarehouseFeedingPlan({
         vehicleModelId: form.variantId,
         warehouseId: form.warehouseId,
         stationId: form.stationId || null,
@@ -106,9 +96,19 @@ export function WarehouseFeedingPlanTab({ warehouses, models, stations, canManag
   }
 
   async function executePlan(planId: string) {
+    const plan = plans.find(item => item.id === planId)
+    if (!plan) return
     setBusy(true)
     try {
-      await executeWarehouseFeedingPlan(planId)
+      const copyId = await createWarehouseFeedingPlan({
+        vehicleModelId: plan.vehicleModelId,
+        warehouseId: plan.warehouseId,
+        stationId: plan.stationId,
+        plannedDate: plan.plannedDate,
+        notes: plan.notes,
+        lines: plan.lines.map(line => ({ partId: line.partId, quantity: line.quantity, notes: line.notes }))
+      })
+      await executeWarehouseFeedingPlan(copyId)
       notify(t('warehouses.feeding.planExecuted'))
       await loadPlans()
     } catch (e) {
@@ -146,35 +146,8 @@ export function WarehouseFeedingPlanTab({ warehouses, models, stations, canManag
               <p className="text-sm text-slate-400">{t('warehouses.feeding.iplFromEngineering')}</p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <NavTabButton
-              compact
-              label={t('warehouses.feeding.planSubTabs.ipl')}
-              icon={TableProperties}
-              active={planSubTab === 'ipl'}
-              onClick={() => setPlanSubTab('ipl')}
-            />
-            <NavTabButton
-              compact
-              label={t('warehouses.feeding.planSubTabs.trips')}
-              icon={Route}
-              active={planSubTab === 'trips'}
-              onClick={() => setPlanSubTab('trips')}
-            />
-            <NavTabButton
-              compact
-              label={t('warehouses.feeding.planSubTabs.carts')}
-              icon={ShoppingCart}
-              active={planSubTab === 'carts'}
-              onClick={() => setPlanSubTab('carts')}
-            />
-          </div>
         </div>
       </div>
-
-      {planSubTab === 'carts' && (
-        <WarehouseFeedingPlanCartsTab warehouses={warehouses} canManage={canManage} notify={notify} />
-      )}
 
       {planSubTab === 'trips' && (
         <div className="card-industrial p-4">
@@ -192,27 +165,7 @@ export function WarehouseFeedingPlanTab({ warehouses, models, stations, canManag
             <CalendarDays className="h-4 w-4 text-violet-300" />
             {t('warehouses.feeding.planNewTitle')}
           </h3>
-          <WarehouseFeedingPlanForm
-            warehouses={warehouses}
-            models={models}
-            stations={stations}
-            warehouseId={form.warehouseId}
-            warehouseType={form.warehouseType}
-            variantId={form.variantId}
-            stationId={form.stationId}
-            plannedDate={form.plannedDate}
-            notes={form.notes}
-            iplRows={form.iplRows}
-            iplLoading={form.iplLoading}
-            onWarehouseId={form.setWarehouseId}
-            onWarehouseType={form.setWarehouseType}
-            onVariantId={form.setVariantId}
-            onStationId={form.setStationId}
-            onPlannedDate={form.setPlannedDate}
-            onNotes={form.setNotes}
-            onIplRows={form.setIplRows}
-            onIplLoading={form.setIplLoading}
-          />
+          <WarehouseFeedingPlanForm models={models} stations={stations} form={form} />
           <button
             type="button"
             disabled={busy || !canSubmit}
@@ -227,26 +180,11 @@ export function WarehouseFeedingPlanTab({ warehouses, models, stations, canManag
       {planSubTab === 'ipl' && (
         <div className="card-industrial overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-4 py-3">
-            <h3 className="text-sm font-black text-white">{t('warehouses.feeding.planList')}</h3>
-            {modelOptionGroups.length > 0 && (
-              <select
-                className="input-dark min-w-[12rem] text-sm"
-                value={form.variantId}
-                onChange={e => form.setVariantId(e.target.value)}
-                dir="ltr"
-              >
-                <option value="">{t('warehouses.feeding.pickModel')}</option>
-                {modelOptionGroups.map(g => (
-                  <optgroup key={g.label} label={g.label}>
-                    {g.models.map(m => (
-                      <option key={m.id} value={m.id}>
-                        {m.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-            )}
+            <h3 className="text-sm font-black text-white">
+              {selectedModelName
+                ? t('warehouses.feeding.planListForModel', { model: selectedModelName })
+                : t('warehouses.feeding.planList')}
+            </h3>
           </div>
           {loading ? (
             <p className="p-8 text-center text-slate-400">{t('common.loading')}</p>

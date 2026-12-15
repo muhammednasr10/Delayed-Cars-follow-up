@@ -1,6 +1,6 @@
 import type { MissingPartDetail } from '../Types/missingPart'
 import type { VehicleModel } from '../Types/settings'
-import type { ExcelSheet } from './tableExport'
+import type { ExcelCellMerge, ExcelSheet } from './tableExport'
 import { buildFamilyVehicleCounts, localDayKey, shortageDurationDays } from './missingPartPageUtils'
 import { formatVehicleColorLabel } from './vehicleColorLabel'
 
@@ -203,6 +203,40 @@ export function buildDailyDetailSheetRows(
   ]
 }
 
+/** دمج خلايا نفس الشاسيه، والأعمدة المطابقة فقط. الأعمدة المختلفة تفضل صفوفًا منفصلة. */
+export function sameChassisMerges(rows: Array<Array<string | number>>): ExcelCellMerge[] {
+  const merges: ExcelCellMerge[] = []
+  const width = rows.reduce((max, row) => Math.max(max, row.length), 0)
+  let start = 1
+  while (start < rows.length) {
+    const vin = String(rows[start]?.[0] ?? '').trim()
+    let end = start
+    if (vin) {
+      while (end + 1 < rows.length && String(rows[end + 1]?.[0] ?? '').trim() === vin) end += 1
+    }
+    if (end > start) {
+      for (let col = 0; col < width; col += 1) {
+        const first = rows[start]?.[col] ?? ''
+        let same = true
+        for (let row = start + 1; row <= end; row += 1) {
+          if ((rows[row]?.[col] ?? '') !== first) {
+            same = false
+            break
+          }
+        }
+        if (same) merges.push({ r1: start, c1: col, r2: end, c2: col })
+      }
+    }
+    start = end + 1
+  }
+  return merges
+}
+
+function detailSheet(rows: Array<Array<string | number>>): Pick<ExcelSheet, 'rows' | 'merges'> {
+  const merges = sameChassisMerges(rows)
+  return merges.length > 0 ? { rows, merges } : { rows }
+}
+
 export function buildDailyShortageExcelSheets(input: {
   dayKey: string
   models: VehicleModel[]
@@ -258,27 +292,33 @@ export function buildDailyShortageExcelSheets(input: {
     },
     {
       name: input.sheetNames.new,
-      rows: buildDailyDetailSheetRows(input.newItems, input.detailLabels, input.reasonLabel, input.departmentLabel)
+      ...detailSheet(
+        buildDailyDetailSheetRows(input.newItems, input.detailLabels, input.reasonLabel, input.departmentLabel)
+      )
     },
     {
       name: input.sheetNames.completed,
-      rows: buildDailyDetailSheetRows(
-        input.completedItems,
-        input.detailLabels,
-        input.reasonLabel,
-        input.departmentLabel,
-        'completed'
+      ...detailSheet(
+        buildDailyDetailSheetRows(
+          input.completedItems,
+          input.detailLabels,
+          input.reasonLabel,
+          input.departmentLabel,
+          'completed'
+        )
       )
     },
     {
       name: input.sheetNames.current,
-      rows: buildDailyDetailSheetRows(
-        input.currentItems,
-        input.detailLabels,
-        input.reasonLabel,
-        input.departmentLabel,
-        'current',
-        input.dayKey
+      ...detailSheet(
+        buildDailyDetailSheetRows(
+          input.currentItems,
+          input.detailLabels,
+          input.reasonLabel,
+          input.departmentLabel,
+          'current',
+          input.dayKey
+        )
       )
     }
   ]

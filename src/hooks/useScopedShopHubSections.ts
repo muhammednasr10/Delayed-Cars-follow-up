@@ -5,13 +5,15 @@ import { useAuth } from '../Context/AuthContext'
 import { useNavigation } from '../Context/NavigationContext'
 import { usePermissions } from '../Context/PermissionsContext'
 import { useLang } from '../i18n/LanguageContext'
+import { getAttendanceHeadcounts } from '../services/attendanceHeadcountService'
 import {
-  computeDailyAttendanceEfficiency,
   countPresentToday,
   countTodayAttendanceByStatus,
   getAttendanceDaysForDate,
   localTodayIso
 } from '../services/attendanceService'
+import { attendanceEfficiencyPct, resolveHeadcountDenominator } from '../Utils/attendanceHeadcount'
+import { isDmOrgName } from '../Utils/productionAreaCounts'
 import { getEmployees } from '../services/employeesService'
 import { getFactoryOrgUnits } from '../services/factoryOrgService'
 import { getMissingParts } from '../services/missingPartsService'
@@ -64,15 +66,15 @@ export function useScopedShopHubSections(orgUnitId: string | null, refreshKey = 
   useEffect(() => {
     let cancelled = false
     const today = localTodayIso()
-    const now = new Date()
     setAttendanceLoading(true)
     void Promise.all([
       getEmployees(),
       getFactoryOrgUnits({ includeInactive: true }),
       getAttendanceDaysForDate(today),
-      getProductionPlanDayType(today)
+      getProductionPlanDayType(today),
+      getAttendanceHeadcounts()
     ])
-      .then(([employees, orgUnits, days, planDayType]) => {
+      .then(([employees, orgUnits, days, planDayType, planned]) => {
         if (cancelled) return
         const activeIds = orgUnitId
           ? employees
@@ -87,18 +89,16 @@ export function useScopedShopHubSections(orgUnitId: string | null, refreshKey = 
             workDate: record.workDate,
             status: record.status
           }))
-        const planDayByDate = new Map(planDayType ? [[today, planDayType]] : [])
-        const effMap = computeDailyAttendanceEfficiency(
-          activeIds,
-          now.getFullYear(),
-          now.getMonth() + 1,
-          dayRecords,
-          today,
-          planDayByDate
-        )
-        setEfficiency(orgUnitId ? (effMap.get(today) ?? null) : null)
-        setPresentTodayCount(orgUnitId ? countPresentToday(activeIds, dayRecords, today, planDayType) : 0)
-        setWorkforceCount(activeIds.length)
+        const present = orgUnitId ? countPresentToday(activeIds, dayRecords, today, planDayType) : 0
+        const activeEmployees = employees.filter(employee => employee.isActive)
+        const shopPeople = activeEmployees.filter(employee => activeIdSet.has(employee.id))
+        const unit = orgUnits.find(item => item.id === orgUnitId)
+        const parent = unit?.parentId ? orgUnits.find(item => item.id === unit.parentId) : null
+        const dmPlanned = unit && (isDmOrgName(unit.name) || (parent && isDmOrgName(parent.name))) ? planned.dm : undefined
+        const denominator = resolveHeadcountDenominator(shopPeople, activeEmployees, orgUnits, planned, dmPlanned)
+        setEfficiency(orgUnitId ? attendanceEfficiencyPct(present, denominator) : null)
+        setPresentTodayCount(present)
+        setWorkforceCount(denominator)
         setStatusCounts(
           orgUnitId
             ? countTodayAttendanceByStatus(activeIds, dayRecords, today)

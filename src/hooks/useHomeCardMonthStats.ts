@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useAppPeriod } from '../Context/AppPeriodContext'
+import { dateInPeriod } from '../Utils/appPeriod'
 import { getDamagedParts } from '../services/damagedPartsService'
 import { getModelPlanTargets } from '../services/modelProductionPlanService'
 import { getProductionOrders } from '../services/productionOrdersService'
@@ -6,27 +8,13 @@ import { getProductionPlanWorkDays } from '../services/productionPlanWorkDaysSer
 import { getScratches } from '../services/scratchesService'
 import { orderBelongsToPlanMonth } from '../Utils/planOrdersCoverage'
 
-function currentYm(): { year: number; month: number; start: string; end: string; prefix: string } {
-  const d = new Date()
-  const year = d.getFullYear()
-  const month = d.getMonth() + 1
-  const prefix = `${year}-${String(month).padStart(2, '0')}`
-  const last = new Date(year, month, 0).getDate()
-  return {
-    year,
-    month,
-    prefix,
-    start: `${prefix}-01`,
-    end: `${prefix}-${String(last).padStart(2, '0')}`
-  }
-}
-
-function inMonth(iso: string | null | undefined, prefix: string): boolean {
+function inWindow(iso: string | null | undefined, from: string, to: string): boolean {
   if (!iso) return false
-  return iso.slice(0, 7) === prefix
+  return dateInPeriod(iso.slice(0, 10), { from, to })
 }
 
 export function useHomeCardMonthStats(refreshKey = 0) {
+  const period = useAppPeriod()
   const [plannedVehicles, setPlannedVehicles] = useState(0)
   const [workHours, setWorkHours] = useState(0)
   const [ordersWorked, setOrdersWorked] = useState(0)
@@ -38,7 +26,7 @@ export function useHomeCardMonthStats(refreshKey = 0) {
 
   useEffect(() => {
     let cancelled = false
-    const { year, month, prefix } = currentYm()
+    const { year, month, from, to } = period
     setLoading(true)
 
     void Promise.all([
@@ -59,10 +47,10 @@ export function useHomeCardMonthStats(refreshKey = 0) {
           if (order.status === 'in_progress' || order.status === 'on_hold') return true
           if (order.status === 'completed') {
             return (
-              inMonth(order.updatedAt, prefix) ||
-              inMonth(order.createdAt, prefix) ||
-              inMonth(order.plannedEnd, prefix) ||
-              inMonth(order.plannedStart, prefix)
+              inWindow(order.updatedAt, from, to) ||
+              inWindow(order.createdAt, from, to) ||
+              inWindow(order.plannedEnd, from, to) ||
+              inWindow(order.plannedStart, from, to)
             )
           }
           return false
@@ -74,7 +62,7 @@ export function useHomeCardMonthStats(refreshKey = 0) {
         let cost = 0
         let hasCost = false
         for (const row of damaged) {
-          if (!inMonth(row.reportedAt, prefix) && !inMonth(row.createdAt, prefix)) continue
+          if (!inWindow(row.reportedAt, from, to) && !inWindow(row.createdAt, from, to)) continue
           qty += row.quantity || 0
           if (row.unitCost != null && Number.isFinite(row.unitCost)) {
             hasCost = true
@@ -84,7 +72,7 @@ export function useHomeCardMonthStats(refreshKey = 0) {
         setDamagedQty(qty)
         setDamagedCost(hasCost ? cost : null)
 
-        setScratchesCount(scratches.filter(row => inMonth(row.recordedAt, prefix)).length)
+        setScratchesCount(scratches.filter(row => inWindow(row.recordedAt, from, to)).length)
       })
       .catch(() => {
         if (cancelled) return
@@ -103,7 +91,7 @@ export function useHomeCardMonthStats(refreshKey = 0) {
     return () => {
       cancelled = true
     }
-  }, [refreshKey])
+  }, [refreshKey, period])
 
   return {
     plannedVehicles,
@@ -114,7 +102,7 @@ export function useHomeCardMonthStats(refreshKey = 0) {
     damagedCost,
     scratchesCount,
     loading,
-    monthStart: currentYm().start,
-    monthEnd: currentYm().end
+    monthStart: period.from,
+    monthEnd: period.to
   }
 }

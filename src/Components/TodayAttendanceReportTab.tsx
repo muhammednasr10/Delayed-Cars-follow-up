@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BarChart3 } from 'lucide-react'
 import { useLang } from '../i18n/LanguageContext'
+import { getAttendanceHeadcounts } from '../services/attendanceHeadcountService'
+import { getFactoryOrgUnits } from '../services/factoryOrgService'
 import { getAttendanceDaysForDate, localTodayIso } from '../services/attendanceService'
 import { getProductionPlanDayType } from '../services/productionPlanWorkDayDailyService'
 import type { AttendanceDayStatus } from '../Types/attendance'
 import { ATTENDANCE_STATUSES } from '../Types/attendance'
 import type { Employee } from '../Types/employee'
 import { attendanceDefaultsFromPlanDay } from '../Utils/attendanceDefaults'
+import { resolveHeadcountDenominator, type AttendanceHeadcountMap } from '../Utils/attendanceHeadcount'
+import type { FactoryOrgUnit } from '../Types/factoryOrg'
 import {
   buildTodayAttendanceReport,
   todayReportGroup,
@@ -45,6 +49,8 @@ export function TodayAttendanceReportTab({ employees }: Props) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [statusByEmployee, setStatusByEmployee] = useState<Map<string, AttendanceDayStatus>>(new Map())
+  const [planned, setPlanned] = useState<AttendanceHeadcountMap>({})
+  const [orgUnits, setOrgUnits] = useState<FactoryOrgUnit[]>([])
 
   const activeEmployees = useMemo(() => employees.filter(employee => employee.isActive), [employees])
 
@@ -52,9 +58,16 @@ export function TodayAttendanceReportTab({ employees }: Props) {
     let cancelled = false
     setLoading(true)
     setError(false)
-    void Promise.all([getAttendanceDaysForDate(today), getProductionPlanDayType(today)])
-      .then(([days, planDayType]) => {
+    void Promise.all([
+      getAttendanceDaysForDate(today),
+      getProductionPlanDayType(today),
+      getAttendanceHeadcounts(),
+      getFactoryOrgUnits({ includeInactive: true }).catch(() => [])
+    ])
+      .then(([days, planDayType, headcounts, units]) => {
         if (cancelled) return
+        setPlanned(headcounts)
+        setOrgUnits(units)
         const fallback = attendanceDefaultsFromPlanDay(planDayType).status
         const recorded = new Map(days.map(day => [day.employeeId, day.status]))
         const next = new Map<string, AttendanceDayStatus>()
@@ -76,11 +89,19 @@ export function TodayAttendanceReportTab({ employees }: Props) {
 
   const report = useMemo(() => {
     const people = activeEmployees.map(employee => ({
+      id: employee.id,
+      factoryOrgUnitId: employee.factoryOrgUnitId,
       group: todayReportGroup(employee),
       status: statusByEmployee.get(employee.id) ?? 'present'
     }))
-    return buildTodayAttendanceReport(people)
-  }, [activeEmployees, statusByEmployee])
+    const groupPlanned: AttendanceHeadcountMap = {}
+    for (const group of new Set(people.map(person => person.group))) {
+      if (group === 'other') continue
+      const members = people.filter(person => person.group === group)
+      groupPlanned[group] = resolveHeadcountDenominator(members, people, orgUnits, planned, planned[group])
+    }
+    return buildTodayAttendanceReport(people, groupPlanned)
+  }, [activeEmployees, statusByEmployee, planned, orgUnits])
 
   const rows = report.groups
 

@@ -421,6 +421,7 @@ export function BomPartListFormModal({ open, editId, form, busy, onClose, onSave
               cards={cards}
               masterSeed={cardMasterSeed}
               showAllVariants
+              partId={editId}
               onFamilyIdsChange={setFamilyIds}
               onCardsChange={setCards}
             />

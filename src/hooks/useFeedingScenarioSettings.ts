@@ -8,7 +8,15 @@ function pickScenarioFields(raw: Record<string, unknown>): KanbanScenario {
   return {
     lotSize: Number(raw.lotSize) || DEFAULT_KANBAN_SCENARIO.lotSize,
     safetyFactor: Number(raw.safetyFactor) || DEFAULT_KANBAN_SCENARIO.safetyFactor,
-    warehouseLeadTimeMin: Number(raw.warehouseLeadTimeMin) || DEFAULT_KANBAN_SCENARIO.warehouseLeadTimeMin
+    warehouseLeadTimeMin: Number(raw.warehouseLeadTimeMin) || DEFAULT_KANBAN_SCENARIO.warehouseLeadTimeMin,
+    feedingEfficiencyPct: Number(raw.feedingEfficiencyPct) || DEFAULT_KANBAN_SCENARIO.feedingEfficiencyPct,
+    cartonDropMinutes:
+      raw.cartonDropMinutes == null || raw.cartonDropMinutes === ''
+        ? DEFAULT_KANBAN_SCENARIO.cartonDropMinutes
+        : Math.max(0, Number(raw.cartonDropMinutes) || 0),
+    cartCapacityCartons: Number(raw.cartCapacityCartons) || DEFAULT_KANBAN_SCENARIO.cartCapacityCartons,
+    cartsPerTrip: Number(raw.cartsPerTrip) || DEFAULT_KANBAN_SCENARIO.cartsPerTrip,
+    workMinutes: Number(raw.workMinutes) || DEFAULT_KANBAN_SCENARIO.workMinutes
   }
 }
 

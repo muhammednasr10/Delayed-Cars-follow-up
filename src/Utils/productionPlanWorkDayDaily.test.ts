@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest'
+import { applyWorkDayPatch } from './patchWorkDayRow'
 import {
+  applyMonthWorkDefaults,
   computeProductivityLostCars,
   computeProductivityLossRemainder,
+  countedActualHours,
   DAILY_PRODUCTIVITY_TARGET,
   completedWorkThroughDate,
   elapsedWorkTotals,
-  monthThroughDate
+  monthThroughDate,
+  weekdayOfIso
 } from './productionPlanWorkDayDaily'
+import { defaultWorkDayRow } from '../Types/productionPlanWorkDayDaily'
 import { lineProductivityEfficiency } from './productivityEfficiency'
 
 describe('computeProductivityLostCars', () => {
@@ -70,6 +75,55 @@ describe('lineProductivityEfficiency', () => {
     ])
     expect(lineProductivityEfficiency(rows, 7.5, produced, '2026-10-03')).toBe(75)
     expect(lineProductivityEfficiency(rows, 0, produced, '2026-10-03')).toBeNull()
+  })
+})
+
+describe('month work defaults and actual hours', () => {
+  const today = '2026-12-15'
+  const rows = ['2026-12-04', '2026-12-05', '2026-12-14', '2026-12-15', '2026-12-16'].map(date => defaultWorkDayRow(date))
+
+  it('treats Friday and Saturday as the weekend days', () => {
+    expect(weekdayOfIso('2026-12-01')).toBe(2)
+    expect(weekdayOfIso('2026-12-04')).toBe(5)
+    expect(weekdayOfIso('2026-12-05')).toBe(6)
+  })
+
+  it('sets Friday and Saturday off, and actual hours only after the day ends', () => {
+    const next = applyMonthWorkDefaults(rows, 8, 'friday_saturday', today)
+    const byDate = Object.fromEntries(next.map(row => [row.workDate, row]))
+    expect(byDate['2026-12-04']).toMatchObject({ dayType: 'vacation', plannedHours: 0, actualHours: 0 })
+    expect(byDate['2026-12-05']).toMatchObject({ dayType: 'vacation', plannedHours: 0, actualHours: 0 })
+    expect(byDate['2026-12-14']).toMatchObject({ dayType: 'work', plannedHours: 8, actualHours: 8 })
+    expect(byDate['2026-12-15']).toMatchObject({ dayType: 'work', plannedHours: 8, actualHours: 0 })
+    expect(byDate['2026-12-16']).toMatchObject({ dayType: 'work', plannedHours: 8, actualHours: 0 })
+  })
+
+  it('keeps Saturday as a work day when only Friday is off', () => {
+    const saturday = applyMonthWorkDefaults(rows, 10, 'friday', today).find(row => row.workDate === '2026-12-05')
+    expect(saturday).toMatchObject({ dayType: 'work', plannedHours: 10, actualHours: 10 })
+  })
+
+  it('does not count actual hours before the day ends', () => {
+    const todayRow = { ...defaultWorkDayRow('2026-12-15'), plannedHours: 10, actualHours: 10 }
+    expect(countedActualHours(todayRow, today)).toBe(0)
+    expect(countedActualHours({ ...todayRow, workDate: '2026-12-16' }, today)).toBe(0)
+    expect(countedActualHours({ ...todayRow, workDate: '2026-12-14', actualHours: 0 }, today)).toBe(10)
+  })
+
+  it('does not store actual hours when editing a day that has not finished', () => {
+    const row = {
+      ...defaultWorkDayRow('2026-12-16'),
+      entryProductivity: 0,
+      exitProductivity: 0,
+      repairProductivity: 0,
+      stopMinutes: 0,
+      stopLostVehicles: 0,
+      laborAttendanceEfficiency: null,
+      totalLostVehicles: 0
+    }
+    const next = applyWorkDayPatch(row, { plannedHours: 8 }, today)
+    expect(next.plannedHours).toBe(8)
+    expect(next.actualHours).toBe(0)
   })
 })
 

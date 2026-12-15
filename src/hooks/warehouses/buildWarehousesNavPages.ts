@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react'
+import { LayoutGrid, Route, ShoppingCart, TableProperties, type LucideIcon } from 'lucide-react'
 import type { NavPageItem } from '../useDepartmentNavPages'
 import { pagePermForWarehouses } from '../../config/pageAccess'
 
@@ -51,7 +51,41 @@ export function buildWarehousesNavPages({
       icon: CalendarDays,
       visible:
         navLoading || (canViewPage(pagePermForWarehouses('feeding')) && tabVisible('warehouses_feeding', 'plan')),
-      onNavigate: () => navTo({ department: 'warehouses', warehousesTab: 'feeding', warehousesFeedingSubTab: 'plan' })
+      onNavigate: () =>
+        navTo({
+          department: 'warehouses',
+          warehousesTab: 'feeding',
+          warehousesFeedingSubTab: 'plan',
+          warehousesFeedingPlanSubTab: 'ipl'
+        }),
+      children: [
+        {
+          key: 'ipl',
+          label: t('warehouses.feeding.planSubTabs.ipl'),
+          icon: TableProperties,
+          visible: true,
+          onClick: () =>
+            navTo({
+              department: 'warehouses',
+              warehousesTab: 'feeding',
+              warehousesFeedingSubTab: 'plan',
+              warehousesFeedingPlanSubTab: 'ipl'
+            })
+        },
+        {
+          key: 'trips',
+          label: t('warehouses.feeding.planSubTabs.trips'),
+          icon: Route,
+          visible: true,
+          onClick: () =>
+            navTo({
+              department: 'warehouses',
+              warehousesTab: 'feeding',
+              warehousesFeedingSubTab: 'plan',
+              warehousesFeedingPlanSubTab: 'trips'
+            })
+        }
+      ]
     },
     {
       key: 'feedingActual',
@@ -68,12 +102,22 @@ export function buildWarehousesNavPages({
       visible: canView('equipment'),
       onNavigate: () =>
         navTo({ department: 'warehouses', warehousesTab: 'equipment', warehousesEquipmentSubTab: 'racks' }),
-      children: (['racks', 'carts'] as const).map(key => ({
-        key,
-        label: t(`warehouses.equipment.subTabs.${key}`),
-        visible: true,
-        onClick: () => navTo({ department: 'warehouses', warehousesTab: 'equipment', warehousesEquipmentSubTab: key })
-      }))
+      children: [
+        {
+          key: 'racks',
+          label: t('warehouses.equipment.subTabs.racks'),
+          icon: LayoutGrid,
+          visible: true,
+          onClick: () => navTo({ department: 'warehouses', warehousesTab: 'equipment', warehousesEquipmentSubTab: 'racks' })
+        },
+        {
+          key: 'carts',
+          label: t('warehouses.equipment.subTabs.carts'),
+          icon: ShoppingCart,
+          visible: true,
+          onClick: () => navTo({ department: 'warehouses', warehousesTab: 'equipment', warehousesEquipmentSubTab: 'carts' })
+        }
+      ]
     }
   ]
 }

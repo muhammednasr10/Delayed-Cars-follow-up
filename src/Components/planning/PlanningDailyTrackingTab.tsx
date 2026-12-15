@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Activity, CalendarRange } from 'lucide-react'
+import { useAppPeriod } from '../../Context/AppPeriodContext'
+import { dateInPeriod } from '../../Utils/appPeriod'
 import { useLang } from '../../i18n/LanguageContext'
-import { inputCls } from '../FormField'
 import { CompletionBar } from '../VehicleBadges'
 import { TableExportButtons } from '../TableExportButtons'
 import { getModelPlanTargets } from '../../services/modelProductionPlanService'
@@ -26,11 +27,6 @@ const cell = 'table-cell text-center align-middle'
 
 type RangeMode = 'week' | 'month'
 
-function currentYm(): { year: number; month: number } {
-  const d = new Date()
-  return { year: d.getFullYear(), month: d.getMonth() + 1 }
-}
-
 function formatDayLabel(workDate: string, lang: string): string {
   const d = new Date(workDate + 'T12:00:00')
   const weekday = d.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', { weekday: 'short' })
@@ -50,11 +46,10 @@ function deficitTone(n: number): string {
 
 export function PlanningDailyTrackingTab() {
   const { t, lang } = useLang()
-  const init = currentYm()
+  const period = useAppPeriod()
+  const year = period.year
+  const month = period.month
   const today = localTodayIso()
-
-  const [year, setYear] = useState(init.year)
-  const [month, setMonth] = useState(init.month)
   const [rangeMode, setRangeMode] = useState<RangeMode>('week')
   const [monthlyPlan, setMonthlyPlan] = useState(0)
   const [rows, setRows] = useState<DailyTrackingRow[]>([])
@@ -100,10 +95,11 @@ export function PlanningDailyTrackingTab() {
   const todayRow = useMemo(() => rows.find(r => r.workDate === today) ?? null, [rows, today])
 
   const displayRows = useMemo(() => {
-    if (rangeMode === 'month') return rows
+    const inPeriod = rows.filter(row => dateInPeriod(row.workDate, period))
+    if (period.mode === 'range' || rangeMode === 'month') return inPeriod
     const weekSet = new Set(weekDatesContaining(today))
-    return rows.filter(r => weekSet.has(r.workDate))
-  }, [rangeMode, rows, today])
+    return inPeriod.filter(row => weekSet.has(row.workDate))
+  }, [period, rangeMode, rows, today])
 
   const todayProgress =
     todayRow && todayRow.planned > 0
@@ -181,18 +177,6 @@ export function PlanningDailyTrackingTab() {
                 {t('planning.tracking.month')}
               </button>
             </div>
-            <input
-              type="month"
-              className={`${inputCls()} w-full py-2 text-sm sm:w-auto`}
-              value={monthValue}
-              onChange={e => {
-                const [y, m] = e.target.value.split('-').map(Number)
-                if (y && m) {
-                  setYear(y)
-                  setMonth(m)
-                }
-              }}
-            />
             {!loading && trackingExportRows.length > 0 && (
               <TableExportButtons
                 filename={`planning-tracking-${monthValue}`}

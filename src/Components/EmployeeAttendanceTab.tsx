@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarClock, Download, FileUp, Pencil, RefreshCw, Search } from 'lucide-react'
+import { useAppPeriod } from '../Context/AppPeriodContext'
 import { useLang } from '../i18n/LanguageContext'
 import { JobRoleBadge } from './EmployeeBadges'
 import { Modal } from './Modal'
@@ -22,16 +23,11 @@ type Props = {
   refreshKey?: number
 }
 
-function currentYm(): { year: number; month: number } {
-  const d = new Date()
-  return { year: d.getFullYear(), month: d.getMonth() + 1 }
-}
-
 export function EmployeeAttendanceTab({ employees, canManage, refreshKey = 0 }: Props) {
   const { t } = useLang()
-  const init = currentYm()
-  const [year, setYear] = useState(init.year)
-  const [month, setMonth] = useState(init.month)
+  const period = useAppPeriod()
+  const year = period.year
+  const month = period.month
   const [summaries, setSummaries] = useState<EmployeeAttendanceSummary[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -40,8 +36,6 @@ export function EmployeeAttendanceTab({ employees, canManage, refreshKey = 0 }: 
   const [importOpen, setImportOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
-
-  const monthValue = `${year}-${String(month).padStart(2, '0')}`
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -141,21 +135,6 @@ export function EmployeeAttendanceTab({ employees, canManage, refreshKey = 0 }: 
           </div>
         </div>
         <div className="flex flex-wrap items-end gap-2">
-          <label className="block">
-            <span className="mb-1 block text-xs font-bold text-slate-400">{t('attendance.month')}</span>
-            <input
-              type="month"
-              className={inputCls()}
-              value={monthValue}
-              onChange={e => {
-                const [y, m] = e.target.value.split('-').map(Number)
-                if (y && m) {
-                  setYear(y)
-                  setMonth(m)
-                }
-              }}
-            />
-          </label>
           <button
             type="button"
             onClick={() => void load()}

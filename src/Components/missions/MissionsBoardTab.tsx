@@ -25,6 +25,9 @@ import {
   getInternalQualityIssueById,
   updateInternalQualityStudy
 } from '../../services/internalQualityService'
+import { isFixedRouteSummaryEvent } from '../../Types/missionAutoRoute'
+import { useMissionWatches } from '../../hooks/useMissionWatches'
+import { MissionWatchCards } from './MissionWatchCards'
 import { missionVisibleToManager } from '../../Utils/missionPeople'
 import { filterMissions } from '../../Utils/missionFilters'
 import { filterActiveMissions, isOpenMissionStatus, missionListStats } from '../../Utils/missionDisplay'
@@ -77,11 +80,17 @@ export function MissionsBoardTab({ onChanged, openedSearch, openedSearchKey = 0 
   const [studyBusy, setStudyBusy] = useState(false)
 
   const visibleItems = useMemo(() => {
-    const active = filterActiveMissions(items)
+    const active = filterActiveMissions(items).filter(item => !isFixedRouteSummaryEvent(item.autoRouteEvent))
     if (canViewAllMissions) return active
     if (!employeeId) return []
     return active.filter(i => missionVisibleToManager(i.assigneeIds, subordinateIds))
   }, [items, canViewAllMissions, employeeId, subordinateIds])
+
+  const watchScope = useMemo(
+    () => ({ employeeIds: canViewAllMissions ? null : [...subordinateIds] }),
+    [canViewAllMissions, subordinateIds]
+  )
+  const missionWatches = useMissionWatches(watchScope)
 
   const iqIds = useMemo(
     () =>
@@ -338,6 +347,8 @@ export function MissionsBoardTab({ onChanged, openedSearch, openedSearchKey = 0 
           {t('missions.my.noEmployeeLink')}
         </div>
       )}
+
+      <MissionWatchCards cards={missionWatches} showAssignee />
 
       <MissionStatPills stats={stats} />
 

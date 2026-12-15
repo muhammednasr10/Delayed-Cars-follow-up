@@ -1,38 +1,12 @@
-import type { FeedingWarehouseType, IplFeedingRow, ModelPartInventory } from '../../Types/warehouse'
-
-export type FeedingDraftLine = {
-  partId: string
-  partNumber: string
-  partName: string
-  quantity: string
-  available: number
-}
-
-export function parseFeedingLines(lines: FeedingDraftLine[]): { partId: string; quantity: number }[] | null {
-  const payload: { partId: string; quantity: number }[] = []
-  for (const l of lines) {
-    const q = Number(l.quantity)
-    if (!Number.isFinite(q) || q <= 0) return null
-    payload.push({ partId: l.partId, quantity: q })
-  }
-  return payload
-}
-
-export function draftLineFromPart(part: ModelPartInventory): FeedingDraftLine {
-  return {
-    partId: part.partId,
-    partNumber: part.partNumber,
-    partName: part.partName,
-    quantity: String(part.qtyPerVehicle || 1),
-    available: part.qtyAvailable
-  }
-}
+import type { FeedingWarehouseType, IplFeedingRow } from '../../Types/warehouse'
 
 export type IplPlanDraftRow = {
   bomItemId: string
   partId: string
   partNumber: string
   partName: string
+  partNameAr: string
+  partNameEn: string
   stationCode: string | null
   warehouseType: FeedingWarehouseType
   warehouseTypeLabel: string
@@ -46,6 +20,11 @@ export type IplPlanDraftRow = {
   supplierLabel: string
   cartonQty: string
   feedingMethod: string
+  packingLabel: string
+  dimensionsLwh: string
+  rackAddress: string
+  shelfNo: string
+  rackQty: string
   replenishmentFreq: string
   reorderPoint: string
   quantity: string
@@ -73,6 +52,8 @@ export function iplPlanRowFromIpl(row: IplFeedingRow): IplPlanDraftRow {
     partId: row.partId,
     partNumber: row.partNumber,
     partName: row.partName,
+    partNameAr: row.partNameAr,
+    partNameEn: row.partNameEn,
     stationCode: row.stationCode,
     warehouseType: row.warehouseType,
     warehouseTypeLabel: row.warehouseTypeLabel,
@@ -86,6 +67,11 @@ export function iplPlanRowFromIpl(row: IplFeedingRow): IplPlanDraftRow {
     supplierLabel: row.supplierLabel,
     cartonQty: row.cartonQty,
     feedingMethod: row.feedingMethod,
+    packingLabel: row.packingLabel,
+    dimensionsLwh: row.dimensionsLwh,
+    rackAddress: row.rackAddress,
+    shelfNo: row.shelfNo,
+    rackQty: row.rackQty,
     replenishmentFreq: '',
     reorderPoint: '',
     quantity: String(row.qtyPerVehicle || 1),

@@ -8,6 +8,13 @@ export type MissionWatchCard = {
   event: MissionAutoRouteEvent
   count: number
   loading: boolean
+  assigneeName: string | null
+  assigneeCode: string | null
+}
+
+/** null يعني كل المسارات المفعّلة. مصفوفة فاضية تخفي البطاقات. */
+export type MissionWatchScope = {
+  employeeIds: readonly string[] | null
 }
 
 async function headCount(
@@ -31,36 +38,62 @@ async function countFor(event: MissionAutoRouteEvent): Promise<number> {
   return headCount('quality_notes', 'status')
 }
 
-/** الموظف المعيَّن لكل مسار ثابت يشوف إجمالي السجلات المفتوحة، مش مهمة لكل تسجيل. */
-export function useMissionWatches(employeeId: string | null): MissionWatchCard[] {
+function scopeKey(employeeIds: readonly string[] | null): string {
+  if (employeeIds == null) return '*'
+  return [...employeeIds].sort().join('|')
+}
+
+/** إجمالي المسارات الثابتة للموظفين الظاهرين، مش مهمة لكل تسجيل. */
+export function useMissionWatches(scope: MissionWatchScope): MissionWatchCard[] {
+  const key = scopeKey(scope.employeeIds)
   const [cards, setCards] = useState<MissionWatchCard[]>([])
 
   useEffect(() => {
     let cancelled = false
-    if (!employeeId) {
+    const employeeIds = key === '*' ? null : key ? key.split('|') : []
+    if (employeeIds && employeeIds.length === 0) {
       setCards([])
       return
     }
     void (async () => {
       try {
         const routes = await listMissionAutoRoutes()
-        const mine = MISSION_AUTO_ROUTE_EVENTS.filter(event => {
-          const route = routes.find(item => item.eventType === event)
-          return Boolean(route?.enabled && route.assigneeEmployeeId === employeeId)
+        const allowed = new Set(employeeIds ?? [])
+        const mine = routes.filter(route => {
+          if (!route.enabled || !route.assigneeEmployeeId) return false
+          if (!MISSION_AUTO_ROUTE_EVENTS.includes(route.eventType)) return false
+          if (employeeIds == null) return true
+          return allowed.has(route.assigneeEmployeeId)
         })
         if (cancelled) return
-        setCards(mine.map(event => ({ event, count: 0, loading: true })))
+        setCards(
+          mine.map(route => ({
+            event: route.eventType,
+            count: 0,
+            loading: true,
+            assigneeName: route.assigneeName,
+            assigneeCode: route.assigneeCode
+          }))
+        )
         const counts = await Promise.all(
-          mine.map(async event => {
+          mine.map(async route => {
             try {
-              return await countFor(event)
+              return await countFor(route.eventType)
             } catch {
               return 0
             }
           })
         )
         if (cancelled) return
-        setCards(mine.map((event, index) => ({ event, count: counts[index] ?? 0, loading: false })))
+        setCards(
+          mine.map((route, index) => ({
+            event: route.eventType,
+            count: counts[index] ?? 0,
+            loading: false,
+            assigneeName: route.assigneeName,
+            assigneeCode: route.assigneeCode
+          }))
+        )
       } catch {
         if (!cancelled) setCards([])
       }
@@ -68,7 +101,7 @@ export function useMissionWatches(employeeId: string | null): MissionWatchCard[]
     return () => {
       cancelled = true
     }
-  }, [employeeId])
+  }, [key])
 
   return cards
 }

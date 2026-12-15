@@ -3,17 +3,19 @@ import { useLang } from '../../i18n/LanguageContext'
 import type { FactoryOrgUnit } from '../../Types/factoryOrg'
 import type { MissingPartDetail, MissingPartFilters, MissingPartsListTab } from '../../Types/missingPart'
 import type { MpLookupOption } from '../../Types/mpLookup'
-import { FilterMultiSelect } from '../FilterMultiSelect'
+import { FilterCountSelect, FilterMultiSelect, type FilterMultiSelectOption } from '../FilterMultiSelect'
 import { MissingPartSearchAutocomplete } from './MissingPartSearchAutocomplete'
 import { MissingPartsDateFilters } from './MissingPartsDateFilters'
-import { administrationOnlyUnits } from '../../Utils/employeeOrgPicker'
+import { administrationOnlyUnits, orgAdministrationId } from '../../Utils/employeeOrgPicker'
 import { mpLookupLabel } from '../../Utils/mpLookupLabel'
 import {
+  applyFilters,
+  countVehiclesByField,
   countVehiclesWithUnassignedField,
   formatResolvedMonthLabel,
   isUnassignedFilter,
-  listResolvedMonths,
-  MP_FILTER_UNASSIGNED
+  MP_FILTER_UNASSIGNED,
+  resolvedMonthKey
 } from '../../Utils/missingPartPageUtils'
 
 type Props = {
@@ -25,7 +27,6 @@ type Props = {
   searchPool: MissingPartDetail[]
   filters: MissingPartFilters
   onFiltersChange: (patch: Partial<MissingPartFilters>) => void
-  modelOptions: string[]
   orgUnits: FactoryOrgUnit[]
   reasons: MpLookupOption[]
 }
@@ -39,14 +40,22 @@ export function MissingPartsToolbarFilters({
   searchPool,
   filters,
   onFiltersChange,
-  modelOptions,
   orgUnits,
   reasons
 }: Props) {
   const { t, lang } = useLang()
-  const modelSelectOptions = useMemo(() => modelOptions.map(m => ({ value: m, label: m })), [modelOptions])
   const isArchiveTab = listTab === 'history' || listTab === 'historySummary'
-  const monthOptions = useMemo(() => (isArchiveTab ? listResolvedMonths(searchPool) : []), [isArchiveTab, searchPool])
+  const dateField: 'created' | 'resolved' = isArchiveTab ? 'resolved' : 'created'
+  const facets = useMemo(() => {
+    const options = { orgUnits, dateField }
+    return {
+      models: applyFilters(searchPool, { ...filters, modelNames: [] }, options),
+      causing: applyFilters(searchPool, { ...filters, departments: [] }, options),
+      completing: applyFilters(searchPool, { ...filters, completingDepartments: [] }, options),
+      reasons: applyFilters(searchPool, { ...filters, reasons: [] }, options),
+      months: applyFilters(searchPool, { ...filters, resolvedMonth: null }, options)
+    }
+  }, [searchPool, filters, orgUnits, dateField])
   const causingUnassigned = isUnassignedFilter(filters.departments)
   const completingUnassigned = isUnassignedFilter(filters.completingDepartments)
   const reasonUnassigned = isUnassignedFilter(filters.reasons ?? [])
@@ -59,18 +68,95 @@ export function MissingPartsToolbarFilters({
     () => administrationOnlyUnits(orgUnits).filter(u => u.isActive),
     [orgUnits]
   )
-  const reasonOptions = useMemo(
-    () => reasons.filter(r => r.isActive || r.code === reasonFilterValue),
-    [reasons, reasonFilterValue]
-  )
-  const unassignedCounts = useMemo(
-    () => ({
-      causing: countVehiclesWithUnassignedField(searchPool, i => i.department),
-      completing: countVehiclesWithUnassignedField(searchPool, i => i.completingDepartment),
-      reason: countVehiclesWithUnassignedField(searchPool, i => i.reason)
-    }),
-    [searchPool]
-  )
+  const choiceOptions = useMemo(() => {
+    const unitName = (id: string) => orgUnits.find(unit => unit.id === id)?.name ?? id
+    const departmentOptions = (items: MissingPartDetail[], field: 'department' | 'completingDepartment', selected: string) => {
+      const counts = countVehiclesByField(items, item => {
+        const raw = item[field]?.trim()
+        return raw ? orgAdministrationId(raw, orgUnits) : ''
+      })
+      const listed = new Set<string>()
+      const options: FilterMultiSelectOption[] = []
+      for (const unit of adminUnits) {
+        const count = counts.get(unit.id) ?? 0
+        if (count === 0 && unit.id !== selected) continue
+        listed.add(unit.id)
+        options.push({ value: unit.id, label: unit.name, count })
+      }
+      for (const [id, count] of counts) {
+        if (listed.has(id) || count === 0) continue
+        options.push({ value: id, label: unitName(id), count })
+      }
+      return options
+    }
+    const withUnassigned = (items: MissingPartDetail[], field: 'department' | 'completingDepartment' | 'reason', selected: string, options: FilterMultiSelectOption[]) => {
+      const count = countVehiclesWithUnassignedField(items, item => item[field])
+      if (count === 0 && selected !== MP_FILTER_UNASSIGNED) return options
+      return [{ value: MP_FILTER_UNASSIGNED, label: t('mp.filterUnassigned'), count }, ...options]
+    }
+    const modelCounts = countVehiclesByField(facets.models, item => item.modelName)
+    const models: FilterMultiSelectOption[] = [...modelCounts.entries()]
+      .filter(([, count]) => count > 0)
+      .map(([value, count]) => ({ value, label: value, count }))
+      .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }))
+    for (const name of filters.modelNames) {
+      if (!models.some(option => option.value === name)) models.push({ value: name, label: name, count: 0 })
+    }
+    const reasonCounts = countVehiclesByField(facets.reasons, item => item.reason)
+    const reasonOptions: FilterMultiSelectOption[] = []
+    const seenReasons = new Set<string>()
+    for (const option of reasons) {
+      const count = reasonCounts.get(option.code) ?? 0
+      if (count === 0 && option.code !== reasonFilterValue) continue
+      seenReasons.add(option.code)
+      reasonOptions.push({ value: option.code, label: mpLookupLabel(reasons, option.code, lang), count })
+    }
+    for (const [code, count] of reasonCounts) {
+      if (seenReasons.has(code) || count === 0) continue
+      reasonOptions.push({ value: code, label: mpLookupLabel(reasons, code, lang), count })
+    }
+    const monthCounts = countVehiclesByField(facets.months, item => resolvedMonthKey(item.shortageResolvedAt) ?? '')
+    const months = [...monthCounts.entries()]
+      .filter(([key, count]) => key && count > 0)
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([key, count]) => ({ value: key, label: formatResolvedMonthLabel(key, lang), count }))
+    if (filters.resolvedMonth && !months.some(option => option.value === filters.resolvedMonth)) {
+      months.unshift({
+        value: filters.resolvedMonth,
+        label: formatResolvedMonthLabel(filters.resolvedMonth, lang),
+        count: 0
+      })
+    }
+    return {
+      models,
+      causing: withUnassigned(
+        facets.causing,
+        'department',
+        departmentFilterValue,
+        departmentOptions(facets.causing, 'department', departmentFilterValue)
+      ),
+      completing: withUnassigned(
+        facets.completing,
+        'completingDepartment',
+        completingDepartmentFilterValue,
+        departmentOptions(facets.completing, 'completingDepartment', completingDepartmentFilterValue)
+      ),
+      reasons: withUnassigned(facets.reasons, 'reason', reasonFilterValue, reasonOptions),
+      months
+    }
+  }, [
+    adminUnits,
+    facets,
+    filters.modelNames,
+    filters.resolvedMonth,
+    departmentFilterValue,
+    completingDepartmentFilterValue,
+    reasonFilterValue,
+    lang,
+    orgUnits,
+    reasons,
+    t
+  ])
   const filterable =
     listTab === 'active' ||
     listTab === 'byFamily' ||
@@ -109,7 +195,7 @@ export function MissingPartsToolbarFilters({
         </FilterField>
         <FilterField label={t('mp.filterModelLabel')} className="min-w-[10rem] flex-1">
           <FilterMultiSelect
-            options={modelSelectOptions}
+            options={choiceOptions.models}
             value={filters.modelNames}
             onChange={modelNames => onFiltersChange({ modelNames })}
             allLabel={t('mp.filterModel')}
@@ -124,83 +210,41 @@ export function MissingPartsToolbarFilters({
         />
         {isArchiveTab && (
           <FilterField label={t('mp.filterMonthLabel')} className="min-w-[9rem]">
-            <select
-              className="input-dark w-full"
+            <FilterCountSelect
+              options={choiceOptions.months}
               value={filters.resolvedMonth ?? ''}
-              onChange={e => onFiltersChange({ resolvedMonth: e.target.value || null })}
-              aria-label={t('mp.filterMonthLabel')}
-            >
-              <option value="">{t('mp.filterMonth')}</option>
-              {monthOptions.map(key => (
-                <option key={key} value={key}>
-                  {formatResolvedMonthLabel(key, lang)}
-                </option>
-              ))}
-            </select>
+              onChange={month => onFiltersChange({ resolvedMonth: month || null })}
+              allLabel={t('mp.filterMonth')}
+              ariaLabel={t('mp.filterMonthLabel')}
+            />
           </FilterField>
         )}
-        <FilterField
-          label={t('mp.cols.causingDepartment')}
-          badge={unassignedCounts.causing}
-          badgeTitle={t('mp.filterUnassignedVehiclesHint')}
-          className="min-w-[10rem] flex-1"
-        >
-          <select
-            className="input-dark w-full"
+        <FilterField label={t('mp.cols.causingDepartment')} className="min-w-[10rem] flex-1">
+          <FilterCountSelect
+            options={choiceOptions.causing}
             value={departmentFilterValue}
-            onChange={e => onListFilterChange('departments', e.target.value)}
-            aria-label={t('mp.cols.causingDepartment')}
-          >
-            <option value="">{t('mp.filterCausingDepartmentAll')}</option>
-            <option value={MP_FILTER_UNASSIGNED}>{t('mp.filterUnassigned')}</option>
-            {adminUnits.map(unit => (
-              <option key={unit.id} value={unit.id}>
-                {unit.name}
-              </option>
-            ))}
-          </select>
+            onChange={value => onListFilterChange('departments', value)}
+            allLabel={t('mp.filterCausingDepartmentAll')}
+            ariaLabel={t('mp.cols.causingDepartment')}
+          />
         </FilterField>
-        <FilterField
-          label={t('mp.cols.completingDepartment')}
-          badge={unassignedCounts.completing}
-          badgeTitle={t('mp.filterUnassignedVehiclesHint')}
-          className="min-w-[10rem] flex-1"
-        >
-          <select
-            className="input-dark w-full"
+        <FilterField label={t('mp.cols.completingDepartment')} className="min-w-[10rem] flex-1">
+          <FilterCountSelect
+            options={choiceOptions.completing}
             value={completingDepartmentFilterValue}
-            onChange={e => onListFilterChange('completingDepartments', e.target.value)}
-            aria-label={t('mp.cols.completingDepartment')}
-          >
-            <option value="">{t('mp.filterCompletingDepartmentAll')}</option>
-            <option value={MP_FILTER_UNASSIGNED}>{t('mp.filterUnassigned')}</option>
-            {adminUnits.map(unit => (
-              <option key={unit.id} value={unit.id}>
-                {unit.name}
-              </option>
-            ))}
-          </select>
+            onChange={value => onListFilterChange('completingDepartments', value)}
+            allLabel={t('mp.filterCompletingDepartmentAll')}
+            ariaLabel={t('mp.cols.completingDepartment')}
+          />
         </FilterField>
-        <FilterField
-          label={t('mp.cols.reasonClass')}
-          badge={unassignedCounts.reason}
-          badgeTitle={t('mp.filterUnassignedVehiclesHint')}
-          className="min-w-[10rem] flex-1"
-        >
-          <select
-            className="input-dark w-full"
+        <FilterField label={t('mp.cols.reasonClass')} className="min-w-[10rem] flex-1">
+          <FilterCountSelect
+            options={choiceOptions.reasons}
             value={reasonFilterValue}
-            onChange={e => onListFilterChange('reasons', e.target.value)}
-            aria-label={t('mp.cols.reasonClass')}
-          >
-            <option value="">{t('mp.filterReasonClassAll')}</option>
-            <option value={MP_FILTER_UNASSIGNED}>{t('mp.filterUnassigned')}</option>
-            {reasonOptions.map(option => (
-              <option key={option.code} value={option.code}>
-                {mpLookupLabel(reasons, option.code, lang)}
-              </option>
-            ))}
-          </select>
+            onChange={value => onListFilterChange('reasons', value)}
+            allLabel={t('mp.filterReasonClassAll')}
+            ariaLabel={t('mp.cols.reasonClass')}
+          />
         </FilterField>
       </div>
     </div>
