@@ -42,7 +42,7 @@ export function headcountRoleConflicts(
       if (parentCount == null) continue
       const childCounts = node.childIds.map(id => valueOf(id, role))
       if (!childCounts.some(count => count != null)) continue
-      const childrenSum = childCounts.reduce((sum, count) => sum + (count ?? 0), 0)
+      const childrenSum = childCounts.reduce<number>((sum, count) => sum + (count ?? 0), 0)
       if (childrenSum !== parentCount) conflicts.push({ unitId: node.id, role, parentCount, childrenSum })
     }
   }
