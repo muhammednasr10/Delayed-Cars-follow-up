@@ -63,6 +63,22 @@ export async function getExitProductivityMonth(
   return (data ?? []).map(r => mapDay(r as DayRow))
 }
 
+export async function getExitProductivityBetween(
+  start: string,
+  end: string,
+  area: ProductionArea = 'assembly'
+): Promise<EntryProductivityDay[]> {
+  const { data, error } = await requireClient()
+    .from('exit_productivity_daily')
+    .select('id, model_id, work_date, quantity, notes')
+    .eq('production_area', area)
+    .gte('work_date', start)
+    .lte('work_date', end)
+
+  if (error) throw new Error(error.message)
+  return (data ?? []).map(row => mapDay(row as DayRow))
+}
+
 export async function getExitProductivityYear(
   year: number,
   area: ProductionArea = 'assembly'

@@ -380,8 +380,8 @@ export function AppSidebar() {
       key: 'notes',
       label: t('qualityNotes.title'),
       visible: canViewQuality,
-      onNavigate: () => sidebarNav({ department: 'quality', qualityTab: 'record' }),
-      children: (['record', 'study'] as const).map(key => ({
+      onNavigate: () => sidebarNav({ department: 'quality', qualityTab: 'followUp' }),
+      children: (['followUp', 'record', 'study'] as const).map(key => ({
         key,
         label: t(`qualityNotes.tabs.${key}`),
         onClick: () => sidebarNav({ department: 'quality', qualityTab: key })

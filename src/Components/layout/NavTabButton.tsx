@@ -14,7 +14,7 @@ export function NavTabButton({ label, icon: Icon, active, onClick, compact }: Pr
       type="button"
       onClick={onClick}
       className={`group flex shrink-0 items-center gap-1.5 rounded-xl border transition ${
-        compact ? 'px-2 py-1 text-[10px]' : 'px-2.5 py-1.5 text-[11px] sm:text-xs'
+        compact ? 'snap-start px-2 py-1.5 text-[11px] sm:py-1 sm:text-[10px]' : 'px-2.5 py-1.5 text-[11px] sm:text-xs'
       } font-black ${
         active
           ? 'border-cyan-400/50 bg-gradient-to-r from-violet-500 to-cyan-500 text-slate-950 shadow-md shadow-cyan-500/20'

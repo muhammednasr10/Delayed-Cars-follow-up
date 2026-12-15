@@ -176,8 +176,8 @@ function Shell() {
       <main className="app-canvas flex h-dvh min-h-0 flex-col overflow-hidden px-2 pt-2 text-slate-100 sm:px-6 sm:pt-3 lg:px-8">
         <div className="mx-auto flex min-h-0 w-full max-w-[96rem] flex-1 flex-col">
           <div className="relative z-40 shrink-0 space-y-1.5 pb-2">
-          <header className="relative z-50 flex flex-col gap-2 rounded-2xl border border-slate-700/70 bg-slate-950/95 p-2 shadow-2xl shadow-black/20 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-3">
-            <div className="flex min-w-0 items-center gap-2 sm:flex-1 sm:gap-3">
+          <header className="relative z-50 flex flex-col gap-1.5 rounded-2xl border border-slate-700/70 bg-slate-950/95 p-1.5 shadow-2xl shadow-black/20 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-3">
+            <div className="flex min-w-0 items-center gap-1.5 sm:flex-1 sm:gap-3">
               <button
                 type="button"
                 onClick={() => nav.setSidebarOpen(true)}
@@ -192,7 +192,7 @@ function Shell() {
                 className="flex min-w-0 items-center gap-2 rounded-xl text-start transition hover:opacity-90 sm:gap-3"
                 title={t('nav.globalHome')}
               >
-                <AppLogo className="hidden p-1.5 sm:block" imgClassName="h-8 w-8" />
+                <AppLogo className="p-1 sm:p-1.5" imgClassName="h-7 w-7 sm:h-8 sm:w-8" />
                 <div className="min-w-0">
                   <p className="hidden text-[10px] font-black uppercase tracking-[0.22em] text-cyan-300 sm:block">
                     {t('brand')}
@@ -203,7 +203,7 @@ function Shell() {
               <button
                 type="button"
                 onClick={() => nav.openProfile()}
-                className={`touch-target flex shrink-0 items-center gap-2 rounded-xl border px-2 py-1.5 text-xs transition ${
+                className={`touch-target flex shrink-0 items-center gap-2 rounded-xl border px-1.5 py-1 text-xs transition sm:px-2 sm:py-1.5 ${
                   nav.showProfile
                     ? 'border-cyan-500/50 bg-cyan-500/10 text-cyan-100'
                     : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-600 hover:bg-slate-800'
@@ -215,13 +215,12 @@ function Shell() {
                 ) : (
                   <UserCircle className="h-8 w-8 shrink-0 text-slate-500" />
                 )}
-                <span className="max-w-[7.5rem] truncate font-black text-cyan-300 sm:max-w-[12rem]">{badgeRole}</span>
+                <span className="hidden max-w-[12rem] truncate font-black text-cyan-300 sm:inline">{badgeRole}</span>
               </button>
             </div>
 
-            <div className="flex w-full min-w-0 flex-col items-end gap-1.5 sm:w-auto sm:flex-row sm:items-center sm:gap-2">
+            <div className="flex w-full min-w-0 items-center gap-1 overflow-x-auto [&>*]:shrink-0 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-auto sm:gap-2 sm:overflow-visible">
               <HeaderShopShortcuts />
-              <div className="flex max-w-full flex-wrap items-center justify-end gap-1 sm:gap-2">
               <HeaderPeriodControl />
               {canAccessSettings && (
                 <button
@@ -268,7 +267,6 @@ function Shell() {
               >
                 <LogOut className="h-5 w-5" />
               </button>
-              </div>
             </div>
           </header>
 

@@ -180,10 +180,15 @@ export function TodayAttendanceSummary({
     }
     const total = rows.length
     const onSite = byStatus.present + byStatus.late + byStatus.permission
-    const onDuty = byStatus.present + byStatus.late
     const away = byStatus.absent + byStatus.vacation + byStatus.sick
-    return { total, onSite, onDuty, away, byStatus }
-  }, [rows, officialHoliday])
+    let technicianOnDuty = 0
+    for (const row of rows) {
+      if (officialHoliday && row.status === 'vacation') continue
+      if (employeeById.get(row.employeeId)?.jobRole !== 'technician') continue
+      if (row.status === 'present' || row.status === 'late') technicianOnDuty += 1
+    }
+    return { total, onSite, away, byStatus, technicianOnDuty }
+  }, [rows, officialHoliday, employeeById])
 
   const currentPeople = useMemo(() => {
     const roster = rosterEmployees ?? employees
@@ -215,7 +220,7 @@ export function TodayAttendanceSummary({
     [employees, companyEmployees, orgUnits, planned]
   )
   const efficiency = headcountReady
-    ? attendanceEfficiencyPct(counts.onDuty, technicianPlan > 0 ? technicianPlan : plannedByRole.technician)
+    ? attendanceEfficiencyPct(counts.technicianOnDuty, technicianPlan > 0 ? technicianPlan : plannedByRole.technician)
     : null
 
   const areaCounts = useMemo(() => {

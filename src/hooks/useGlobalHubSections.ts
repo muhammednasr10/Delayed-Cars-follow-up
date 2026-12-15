@@ -69,6 +69,10 @@ export function useGlobalHubSections(refreshKey = 0) {
     efficiency,
     presentTodayCount,
     workforceCount,
+    currentWorkforceCount,
+    presentByRole,
+    currentByRole,
+    plannedByRole,
     statusCounts,
     loading: attendanceLoading
   } = useTodayAttendanceEfficiency(refreshKey)
@@ -251,6 +255,10 @@ export function useGlobalHubSections(refreshKey = 0) {
           efficiency,
           presentTodayCount,
           workforceCount,
+          currentWorkforceCount,
+          presentByRole,
+          currentByRole,
+          plannedByRole,
           statusCounts
         })
       },

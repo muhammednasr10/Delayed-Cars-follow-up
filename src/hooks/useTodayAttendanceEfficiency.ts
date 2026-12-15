@@ -6,7 +6,12 @@ import {
   getAttendanceDaysForDate,
   localTodayIso
 } from '../services/attendanceService'
-import { EMPTY_TODAY_STATUS_COUNTS, type TodayAttendanceStatusCounts } from '../Utils/attendanceHubStats'
+import {
+  attendanceRoleSnapshot,
+  EMPTY_TODAY_STATUS_COUNTS,
+  type AttendanceRoleCount,
+  type TodayAttendanceStatusCounts
+} from '../Utils/attendanceHubStats'
 import { getProductionPlanDayType } from '../services/productionPlanWorkDayDailyService'
 import { getAttendanceHeadcounts } from '../services/attendanceHeadcountService'
 import { getEmployees } from '../services/employeesService'
@@ -22,6 +27,10 @@ export function useTodayAttendanceEfficiency(refreshKey = 0) {
   const [efficiency, setEfficiency] = useState<number | null>(null)
   const [presentTodayCount, setPresentTodayCount] = useState(0)
   const [workforceCount, setWorkforceCount] = useState(0)
+  const [currentWorkforceCount, setCurrentWorkforceCount] = useState(0)
+  const [presentByRole, setPresentByRole] = useState<AttendanceRoleCount[]>([])
+  const [currentByRole, setCurrentByRole] = useState<AttendanceRoleCount[]>([])
+  const [plannedByRole, setPlannedByRole] = useState<AttendanceRoleCount[]>([])
   const [statusCounts, setStatusCounts] = useState<TodayAttendanceStatusCounts>(EMPTY_TODAY_STATUS_COUNTS)
   const [loading, setLoading] = useState(true)
 
@@ -53,6 +62,17 @@ export function useTodayAttendanceEfficiency(refreshKey = 0) {
           status: record.status
         }))
         const present = countPresentToday(activeIds, dayRecords, today, planDayType)
+        const roles = attendanceRoleSnapshot(
+          assemblyEmployees,
+          employees.filter(employee => employee.isActive),
+          orgUnits,
+          planned,
+          dayRecords,
+          today,
+          planDayType
+        )
+        const technicianIds = assemblyEmployees.filter(employee => employee.jobRole === 'technician').map(employee => employee.id)
+        const technicianPresent = countPresentToday(technicianIds, dayRecords, today, planDayType)
         const activeEmployees = employees.filter(employee => employee.isActive)
         const denominator = resolveHeadcountDenominator(
           assemblyEmployees.map(employee => ({
@@ -70,9 +90,13 @@ export function useTodayAttendanceEfficiency(refreshKey = 0) {
         const technicianPlan = plannedRoleDenominator(people, activeEmployees, orgUnits, planned, 'technician')
         const technicians =
           technicianPlan > 0 ? technicianPlan : assemblyEmployees.filter(employee => employee.jobRole === 'technician').length
-        setEfficiency(attendanceEfficiencyPct(present, technicians))
+        setEfficiency(attendanceEfficiencyPct(technicianPresent, technicians))
         setPresentTodayCount(present)
         setWorkforceCount(denominator)
+        setCurrentWorkforceCount(roles.currentCount)
+        setPresentByRole(roles.presentByRole)
+        setCurrentByRole(roles.currentByRole)
+        setPlannedByRole(roles.plannedByRole)
         setStatusCounts(countTodayAttendanceByStatus(activeIds, dayRecords, today))
       })
       .catch(() => {
@@ -80,6 +104,10 @@ export function useTodayAttendanceEfficiency(refreshKey = 0) {
           setEfficiency(null)
           setPresentTodayCount(0)
           setWorkforceCount(0)
+          setCurrentWorkforceCount(0)
+          setPresentByRole([])
+          setCurrentByRole([])
+          setPlannedByRole([])
           setStatusCounts(EMPTY_TODAY_STATUS_COUNTS)
         }
       })
@@ -92,5 +120,15 @@ export function useTodayAttendanceEfficiency(refreshKey = 0) {
     }
   }, [refreshKey, viewerEmployeeId, seesAll])
 
-  return { efficiency, presentTodayCount, workforceCount, statusCounts, loading }
+  return {
+    efficiency,
+    presentTodayCount,
+    workforceCount,
+    currentWorkforceCount,
+    presentByRole,
+    currentByRole,
+    plannedByRole,
+    statusCounts,
+    loading
+  }
 }

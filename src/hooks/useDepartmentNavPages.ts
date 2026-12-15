@@ -504,8 +504,8 @@ export function useDepartmentNavPages() {
         label: t('qualityNotes.title'),
         icon: MessageSquare,
         visible: navLoading || canViewPage('quality_notes' as AppPagePermissionKey),
-        onNavigate: () => navTo({ department: 'quality', qualityTab: 'record' }),
-        children: (['record', 'study'] as const)
+        onNavigate: () => navTo({ department: 'quality', qualityTab: 'followUp' }),
+        children: (['followUp', 'record', 'study'] as const)
           .map(key => ({
             key,
             label: t(`qualityNotes.tabs.${key}`),

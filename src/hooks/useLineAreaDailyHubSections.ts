@@ -19,7 +19,7 @@ import { getMissingParts } from '../services/missingPartsService'
 import { getProductionPlanDayType } from '../services/productionPlanWorkDayDailyService'
 import { isProductivityRecorder } from '../Utils/assemblyAreas'
 import { homeProductivityCardVisible } from '../config/pageTabAccess'
-import { buildAttendanceHubStats } from '../Utils/attendanceHubStats'
+import { attendanceRoleSnapshot, buildAttendanceHubStats, type AttendanceRoleCount } from '../Utils/attendanceHubStats'
 import { shortageVehicleCountsByArea, workforceIdsForArea } from '../Utils/productionAreaCounts'
 import { useCanReportMissingPart } from './useCanReportMissingPart'
 import { useCanViewPage } from './useCanViewPage'
@@ -55,6 +55,10 @@ export function useLineAreaDailyHubSections(area: LineHomeArea, refreshKey = 0) 
   const [efficiency, setEfficiency] = useState<number | null>(null)
   const [presentTodayCount, setPresentTodayCount] = useState(0)
   const [workforceCount, setWorkforceCount] = useState(0)
+  const [currentWorkforceCount, setCurrentWorkforceCount] = useState(0)
+  const [presentByRole, setPresentByRole] = useState<AttendanceRoleCount[]>([])
+  const [currentByRole, setCurrentByRole] = useState<AttendanceRoleCount[]>([])
+  const [plannedByRole, setPlannedByRole] = useState<AttendanceRoleCount[]>([])
   const [statusCounts, setStatusCounts] = useState({
     vacation: 0,
     sick: 0,
@@ -90,9 +94,14 @@ export function useLineAreaDailyHubSections(area: LineHomeArea, refreshKey = 0) 
         const activeEmployees = employees.filter(employee => employee.isActive)
         const areaPeople = activeEmployees.filter(employee => activeIdSet.has(employee.id))
         const denominator = resolveHeadcountDenominator(areaPeople, activeEmployees, orgUnits, planned, planned[area])
+        const roles = attendanceRoleSnapshot(areaPeople, activeEmployees, orgUnits, planned, dayRecords, today, planDayType)
         setEfficiency(ids == null ? null : attendanceEfficiencyPct(present, denominator))
         setPresentTodayCount(present)
         setWorkforceCount(denominator)
+        setCurrentWorkforceCount(roles.currentCount)
+        setPresentByRole(roles.presentByRole)
+        setCurrentByRole(roles.currentByRole)
+        setPlannedByRole(roles.plannedByRole)
         setStatusCounts(
           ids == null
             ? { vacation: 0, sick: 0, absent: 0, permission: 0, late: 0 }
@@ -105,6 +114,10 @@ export function useLineAreaDailyHubSections(area: LineHomeArea, refreshKey = 0) 
           setEfficiency(null)
           setPresentTodayCount(0)
           setWorkforceCount(0)
+          setCurrentWorkforceCount(0)
+          setPresentByRole([])
+          setCurrentByRole([])
+          setPlannedByRole([])
         }
       })
       .finally(() => {
@@ -158,8 +171,12 @@ export function useLineAreaDailyHubSections(area: LineHomeArea, refreshKey = 0) 
     efficiency,
     presentTodayCount,
     workforceCount,
+    currentWorkforceCount,
+    presentByRole,
+    currentByRole,
+    plannedByRole,
     statusCounts
-  }).map(stat => (areaMissing && !attendanceLoading ? { ...stat, value: DASH } : stat))
+  }).map(stat => (areaMissing && !attendanceLoading ? { ...stat, value: DASH, parts: undefined } : stat))
 
   const cards = [
     showHomeCard('production_home__attendance', moduleAllowed('training_matrix')) && {

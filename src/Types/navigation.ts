@@ -134,6 +134,6 @@ export type WarehousesFeedingPlanSubTab = 'ipl' | 'trips'
 
 export type WarehousesEquipmentSubTab = 'racks' | 'carts'
 
-export type QualityTab = 'record' | 'study'
+export type QualityTab = 'followUp' | 'record' | 'study'
 
 export type AppPage = ProductionPage | EngineeringPage | 'profile'

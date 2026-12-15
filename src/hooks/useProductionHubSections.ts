@@ -67,6 +67,10 @@ export function useProductionHubSections(refreshKey = 0) {
     efficiency,
     presentTodayCount,
     workforceCount,
+    currentWorkforceCount,
+    presentByRole,
+    currentByRole,
+    plannedByRole,
     statusCounts,
     loading: attendanceLoading
   } = useTodayAttendanceEfficiency(refreshKey)
@@ -187,6 +191,10 @@ export function useProductionHubSections(refreshKey = 0) {
           efficiency,
           presentTodayCount,
           workforceCount,
+          currentWorkforceCount,
+          presentByRole,
+          currentByRole,
+          plannedByRole,
           statusCounts
         })
       }

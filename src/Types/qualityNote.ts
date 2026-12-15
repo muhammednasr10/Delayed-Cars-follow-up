@@ -65,4 +65,9 @@ export type QualityNoteStudyPatch = {
   status: QualityNoteStatus
   studyNotes?: string | null
   study8d?: QualityNote8D
+  followUpAction?: {
+    kind: 'new' | 'round'
+    round: number
+    date: string
+  }
 }

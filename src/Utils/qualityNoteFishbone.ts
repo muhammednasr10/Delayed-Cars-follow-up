@@ -9,9 +9,14 @@ export const FISHBONE_CATEGORIES = [
 
 export type FishboneCategory = (typeof FISHBONE_CATEGORIES)[number]
 
+export type FishboneCause = {
+  text: string
+  action: string
+}
+
 export type QualityNoteFishbone = {
   v: 1
-  causes: Record<FishboneCategory, string[]>
+  causes: Record<FishboneCategory, FishboneCause[]>
 }
 
 export function emptyQualityNoteFishbone(): QualityNoteFishbone {
@@ -28,9 +33,24 @@ export function emptyQualityNoteFishbone(): QualityNoteFishbone {
   }
 }
 
-function asCauseList(value: unknown): string[] {
+function asCause(item: unknown): FishboneCause | null {
+  if (typeof item === 'string') {
+    const text = item.trim()
+    return text ? { text, action: '' } : null
+  }
+  if (!item || typeof item !== 'object') return null
+  const record = item as { text?: unknown; action?: unknown }
+  const text = String(record.text ?? '').trim()
+  if (!text) return null
+  return { text, action: String(record.action ?? '') }
+}
+
+function asCauseList(value: unknown): FishboneCause[] {
   if (!Array.isArray(value)) return []
-  return value.map(item => String(item ?? '').trim()).filter(Boolean)
+  return value.flatMap(item => {
+    const cause = asCause(item)
+    return cause ? [cause] : []
+  })
 }
 
 export function parseQualityNoteFishbone(raw: string): QualityNoteFishbone {
@@ -48,7 +68,7 @@ export function parseQualityNoteFishbone(raw: string): QualityNoteFishbone {
   } catch {
     /* legacy free text */
   }
-  empty.causes.method = [text]
+  empty.causes.method = [{ text, action: '' }]
   return empty
 }
 
@@ -56,12 +76,32 @@ export function serializeQualityNoteFishbone(diagram: QualityNoteFishbone): stri
   const causes = emptyQualityNoteFishbone().causes
   let filled = false
   for (const key of FISHBONE_CATEGORIES) {
-    causes[key] = diagram.causes[key].map(item => item.trim()).filter(Boolean)
+    causes[key] = diagram.causes[key].flatMap(item => {
+      const cause = asCause(item)
+      return cause ? [cause] : []
+    })
     if (causes[key].length > 0) filled = true
   }
   return filled ? JSON.stringify({ v: 1, causes }) : ''
 }
 
 export function qualityNoteFishboneHasCauses(diagram: QualityNoteFishbone): boolean {
-  return FISHBONE_CATEGORIES.some(key => diagram.causes[key].some(item => item.trim()))
+  return FISHBONE_CATEGORIES.some(key => diagram.causes[key].some(item => item.text.trim()))
+}
+
+export function fishboneHasActions(diagram: QualityNoteFishbone): boolean {
+  return FISHBONE_CATEGORIES.some(key => diagram.causes[key].some(item => item.action.trim()))
+}
+
+/** نص D5: كل سبب جذري وإجراءه في سطر. */
+export function fishboneCorrectiveText(diagram: QualityNoteFishbone): string {
+  const lines: string[] = []
+  for (const key of FISHBONE_CATEGORIES) {
+    for (const item of diagram.causes[key]) {
+      const action = item.action.trim()
+      if (!action) continue
+      lines.push(`${item.text.trim()}: ${action}`)
+    }
+  }
+  return lines.join('\n')
 }

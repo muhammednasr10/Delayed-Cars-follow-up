@@ -1,3 +1,4 @@
+import { JOB_ROLES, type JobRole } from '../Types/enums'
 import { TODAY_REPORT_GROUPS, type TodayReportGroup } from './todayAttendanceReport'
 
 /** أقسام كفاءة الحضور: البودي والدهان، ثم مجموعات تقرير التجميع. */
@@ -56,7 +57,7 @@ export function orgHeadcountDenominator(
   units: HeadcountUnit[],
   planned: AttendanceHeadcountMap,
   countUncovered = true
-): { total: number; usedPlan: boolean } {
+): { total: number; usedPlan: boolean; usedIds: string[]; uncoveredIds: string[] } {
   const byId = new Map(units.map(unit => [unit.id, unit]))
   const children = new Map<string, string[]>()
   for (const unit of units) {
@@ -112,6 +113,7 @@ export function orgHeadcountDenominator(
 
   const inSet = new Set(people.map(person => person.id))
   const used = new Set<string>()
+  const uncoveredIds: string[] = []
   let uncovered = 0
   for (const person of people) {
     let current = person.factoryOrgUnitId
@@ -134,11 +136,14 @@ export function orgHeadcountDenominator(
       current = byId.get(current)?.parentId ?? null
     }
     if (owner) used.add(owner)
-    else if (countUncovered) uncovered += 1
+    else if (countUncovered) {
+      uncovered += 1
+      uncoveredIds.push(person.id)
+    }
   }
   let total = uncovered
   for (const id of used) total += planned[id] ?? 0
-  return { total, usedPlan: used.size > 0 }
+  return { total, usedPlan: used.size > 0, usedIds: [...used], uncoveredIds }
 }
 
 /** عدد مسمى واحد من أعداد العمالة، من غير ما يتضاف المسجلين اللي مالهمش عدد. */
@@ -168,6 +173,37 @@ export function resolveHeadcountDenominator(
   const org = orgHeadcountDenominator(people, allActive, units, planned)
   if (org.usedPlan) return org.total
   return attendanceDenominator(people.length, legacy)
+}
+
+export type JobRoleCount = { role: JobRole; count: number }
+
+export function jobRoleCounts(people: { jobRole: JobRole }[]): JobRoleCount[] {
+  const counts = Object.fromEntries(JOB_ROLES.map(role => [role, 0])) as Record<JobRole, number>
+  for (const person of people) {
+    if (counts[person.jobRole] != null) counts[person.jobRole] += 1
+  }
+  return JOB_ROLES.flatMap(role => (counts[role] > 0 ? [{ role, count: counts[role] }] : []))
+}
+
+/** أعداد الإدارة حسب المسمى، لنفس الوحدات اللي بتدخل في المقام. */
+export function managementHeadcountByRole(
+  people: (HeadcountPerson & { jobRole: JobRole })[],
+  allActive: HeadcountPerson[],
+  units: HeadcountUnit[],
+  planned: AttendanceHeadcountMap
+): JobRoleCount[] {
+  const org = orgHeadcountDenominator(people, allActive, units, planned)
+  const counts = Object.fromEntries(JOB_ROLES.map(role => [role, 0])) as Record<JobRole, number>
+  if (!org.usedPlan) return jobRoleCounts(people)
+  for (const unitId of org.usedIds) {
+    for (const role of JOB_ROLES) counts[role] += planned[headcountRoleKey(unitId, role)] ?? 0
+  }
+  const byId = new Map(people.map(person => [person.id, person]))
+  for (const id of org.uncoveredIds) {
+    const person = byId.get(id)
+    if (person && counts[person.jobRole] != null) counts[person.jobRole] += 1
+  }
+  return JOB_ROLES.flatMap(role => (counts[role] > 0 ? [{ role, count: counts[role] }] : []))
 }
 
 export function attendanceDenominator(registered: number, planned: number | null | undefined): number {

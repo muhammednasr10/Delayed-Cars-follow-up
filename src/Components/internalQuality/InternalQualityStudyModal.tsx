@@ -7,8 +7,11 @@ import { QualityNoteFishboneDiagram } from '../quality/QualityNoteFishboneDiagra
 import { QUALITY_NOTE_8D_STEPS, QUALITY_NOTE_STUDY_STATUSES } from '../quality/qualityNoteConstants'
 import { qualityNote8dFilledCount } from '../../Utils/qualityNote8d'
 import {
+  fishboneCorrectiveText,
+  fishboneHasActions,
   parseQualityNoteFishbone,
-  serializeQualityNoteFishbone
+  serializeQualityNoteFishbone,
+  type QualityNoteFishbone
 } from '../../Utils/qualityNoteFishbone'
 import {
   type InternalQualityIssue,
@@ -58,6 +61,18 @@ export function InternalQualityStudyModal({
 
   function setStep(key: keyof QualityNote8D, value: string) {
     setStudy8d(prev => ({ ...prev, [key]: value }))
+  }
+
+  function applyFishbone(next: QualityNoteFishbone) {
+    setStudy8d(prev => {
+      const actions = fishboneCorrectiveText(next)
+      const previousHadActions = fishboneHasActions(parseQualityNoteFishbone(prev.d4RootCause))
+      return {
+        ...prev,
+        d4RootCause: serializeQualityNoteFishbone(next),
+        d5Corrective: actions || (previousHadActions ? '' : prev.d5Corrective)
+      }
+    })
   }
 
   function submit() {
@@ -129,19 +144,29 @@ export function InternalQualityStudyModal({
         <div className="space-y-3">
           <h4 className="text-sm font-black text-teal-200">{t('qualityNotes.study8dStepsTitle')}</h4>
           {QUALITY_NOTE_8D_STEPS.map(step => {
-            const actionStep = recurrence && (step.key === 'd5Corrective' || step.key === 'd6Implement')
+            if (step.key === 'd5Corrective') return null
+            const paired = step.key === 'd4RootCause'
+            const actionStep = recurrence && (paired || step.key === 'd6Implement')
             return (
             <div
               key={step.key}
               className={actionStep ? 'rounded-xl border border-amber-400/50 bg-amber-500/10 p-3' : undefined}
             >
-            <Field label={`${step.code} — ${t(`qualityNotes.study8d.${step.key}`)}`}>
-              {step.key === 'd4RootCause' ? (
-                <QualityNoteFishboneDiagram
-                  value={fishbone}
-                  problem={problemHead}
-                  onChange={next => setStep('d4RootCause', serializeQualityNoteFishbone(next))}
-                />
+            <Field
+              label={paired ? `D4 / D5 — ${t('qualityNotes.study8d.d4RootCause')}` : `${step.code} — ${t(`qualityNotes.study8d.${step.key}`)}`}
+            >
+              {paired ? (
+                <>
+                  <QualityNoteFishboneDiagram value={fishbone} problem={problemHead} onChange={applyFishbone} />
+                  {!fishboneHasActions(fishbone) && study8d.d5Corrective.trim() && (
+                    <textarea
+                      className={`${inputCls()} mt-2 min-h-[4.5rem] resize-y`}
+                      value={study8d.d5Corrective}
+                      onChange={e => setStep('d5Corrective', e.target.value)}
+                      placeholder={t('qualityNotes.study8dPh.d5Corrective')}
+                    />
+                  )}
+                </>
               ) : (
                 <textarea
                   className={`${inputCls()} min-h-[4.5rem] resize-y`}

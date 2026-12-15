@@ -1,4 +1,5 @@
 import { SetupRequired } from '../../Components/SetupRequired'
+import { QualityFollowUpTab } from '../../Components/quality/QualityFollowUpTab'
 import { QualityNotesRecordTab } from '../../Components/quality/QualityNotesRecordTab'
 import { QualityNotesStudyTab } from '../../Components/quality/QualityNotesStudyTab'
 import { useQualityNotesPage } from '../../hooks/useQualityNotesPage'
@@ -8,6 +9,7 @@ export function QualityPage() {
   const { qualityTab: tab, navigate } = useNavigation()
   const page = useQualityNotesPage()
 
+  if (tab === 'followUp') return <QualityFollowUpTab />
   if (page.setupRequired) return <SetupRequired detail={page.error} />
 
   return (

@@ -5,7 +5,7 @@ import { JOB_ROLES, type JobRole, type ResponsibleDepartment } from '../Types/en
 import type { FactoryOrgUnit } from '../Types/factoryOrg'
 import { getFactoryOrgUnits } from './factoryOrgService'
 import { orgPathFromLeaf, orgPathLabel } from '../Utils/employeeOrgPicker'
-import { isCurrentlySuspended } from '../Utils/employeeRoster'
+import { isFormerEmployee } from '../Utils/employeeRoster'
 
 function requireClient() {
   if (!supabase) throw new Error('Supabase is not configured. Check .env')
@@ -212,21 +212,24 @@ export async function updateEmployee(id: string, input: EmployeeInput): Promise<
   await saveEmployeeDirectManagers(id, input.directManagerIds)
 }
 
-const SUSPENDED_TO_FORMER_FLAG = 'afa-move-suspended-to-former-2026-12-15'
+const SUSPENDED_TO_FORMER_FLAG = 'afa-move-suspended-to-former-2026-12-15-v2'
 let suspendedToFormerTask: Promise<number> | null = null
 
+type SuspendedMover = Pick<Employee, 'id' | 'isActive' | 'employmentStatus' | 'stoppedReason' | 'stoppedAt'>
+
 /**
- * تصحيح لمرة واحدة: من اتعلم عليهم «موقوف» بالغلط يبقوا «ترك العمل»
- * وينتقلوا لصفحة الموظفين السابقين. مش بيتكرر بعد ما ينجح.
+ * تصحيح لمرة واحدة: كل موقوف ظاهر في الموظفين الحاليين يبقى «ترك العمل»
+ * وينتقل للموظفين السابقين. العلم بيتسجل بعد التأكد إن الصفوف اتحدثت.
  */
-export function moveSuspendedEmployeesToFormer(): Promise<number> {
+export function moveSuspendedEmployeesToFormer(employees: SuspendedMover[]): Promise<number> {
   try {
     if (localStorage.getItem(SUSPENDED_TO_FORMER_FLAG) === 'done') return Promise.resolve(0)
   } catch {
     return Promise.resolve(0)
   }
+  if (employees.length === 0) return Promise.resolve(0)
   if (!suspendedToFormerTask) {
-    suspendedToFormerTask = applySuspendedToFormer().catch(error => {
+    suspendedToFormerTask = applySuspendedToFormer(employees).catch(error => {
       suspendedToFormerTask = null
       throw error
     })
@@ -234,25 +237,15 @@ export function moveSuspendedEmployeesToFormer(): Promise<number> {
   return suspendedToFormerTask
 }
 
-async function applySuspendedToFormer(): Promise<number> {
+async function applySuspendedToFormer(employees: SuspendedMover[]): Promise<number> {
   const client = requireClient()
   const { data: sessionData } = await client.auth.getSession()
   if (!sessionData.session) {
     suspendedToFormerTask = null
     return 0
   }
-  const { data, error } = await client
-    .from('employees')
-    .select('id, is_active, employment_status, stopped_reason, stopped_at')
-    .or('employment_status.eq.suspended,and(is_active.eq.false,employment_status.eq.active)')
-  if (error) throw new Error(error.message)
 
-  const rows = (data ?? []).filter(row =>
-    isCurrentlySuspended({
-      isActive: row.is_active,
-      employmentStatus: (row.employment_status as Employee['employmentStatus']) ?? 'active'
-    })
-  )
+  const rows = employees.filter(employee => !employee.isActive && !isFormerEmployee(employee))
   if (rows.length === 0) {
     localStorage.setItem(SUSPENDED_TO_FORMER_FLAG, 'done')
     return 0
@@ -262,26 +255,41 @@ async function applySuspendedToFormer(): Promise<number> {
   const chunkSize = 25
   for (let index = 0; index < rows.length; index += chunkSize) {
     const chunk = rows.slice(index, index + chunkSize)
-    const results = await Promise.all(
-      chunk.map(row => {
-        const reason = row.stopped_reason?.trim() || 'ترك العمل'
-        return client
-          .from('employees')
-          .update({
-            employment_status: 'resigned',
-            is_active: false,
-            stopped_reason: reason,
-            stopped_at: row.stopped_at ?? now
-          })
-          .eq('id', row.id)
-      })
-    )
+    const results = await Promise.all(chunk.map(row => moveOneSuspendedToFormer(client, row, now)))
     const failed = results.find(result => result.error)
-    if (failed?.error) throw new Error(failed.error.message)
+    if (failed?.error) throw new Error(failed.error)
   }
 
   localStorage.setItem(SUSPENDED_TO_FORMER_FLAG, 'done')
   return rows.length
+}
+
+async function moveOneSuspendedToFormer(
+  client: ReturnType<typeof requireClient>,
+  row: SuspendedMover,
+  now: string
+): Promise<{ error: string | null }> {
+  const reason = row.stoppedReason?.trim() || 'ترك العمل'
+  const { data, error } = await client
+    .from('employees')
+    .update({
+      employment_status: 'resigned',
+      is_active: false,
+      stopped_reason: reason,
+      stopped_at: row.stoppedAt ?? now
+    })
+    .eq('id', row.id)
+    .select('id')
+  if (error) return { error: error.message }
+  if ((data ?? []).length > 0) return { error: null }
+
+  const { error: rpcError } = await client.rpc('end_employee_employment', {
+    p_employee_id: row.id,
+    p_reason: reason,
+    p_status: 'resigned',
+    p_block_linked_user: false
+  })
+  return { error: rpcError ? rpcError.message : null }
 }
 
 export async function setEmployeeActive(id: string, isActive: boolean): Promise<void> {

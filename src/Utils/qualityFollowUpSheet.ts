@@ -1,0 +1,159 @@
+import Papa from 'papaparse'
+
+export const QUALITY_FOLLOW_UP_SHEET_ID = '1YQErn0g7LOiPRHQPFqmoQVdMqsf8AhuzaRcMrfFO0s0'
+export const QUALITY_FOLLOW_UP_SHEET_GID = '1089937231'
+export const QUALITY_FOLLOW_UP_SHEET_URL = `https://docs.google.com/spreadsheets/d/${QUALITY_FOLLOW_UP_SHEET_ID}/edit?usp=sharing`
+
+export type QualityFollowUpRow = {
+  canNo: string
+  model: string
+  problem: string
+  defectType: string
+  defectPart: string
+  problemClass: '' | 'appearance' | 'function' | 'safety' | 'repeat'
+  rootCause: string
+  reportStations: string
+  reportRejects: string
+  stations: string
+  assemblyStation: string
+  targetQty: string
+  actionStart: string
+  caseId: string
+  targetClosure: string
+  inspectedQty: string
+  actionCount: string
+  previousAction: string
+  rejectedQty: string
+  lastRecurrence: string
+  status: string
+  actualClosure: string
+  statusOverride: string
+}
+
+const HEADER_FIELDS: Record<string, keyof QualityFollowUpRow> = {
+  'can no.': 'canNo',
+  model: 'model',
+  'problem / defect': 'problem',
+  'root cause': 'rootCause',
+  'inspection stations': 'stations',
+  'quality inspection quantity target': 'targetQty',
+  'corrective action start': 'actionStart',
+  'case id': 'caseId',
+  'target closure date': 'targetClosure',
+  'inspected vehicles qty': 'inspectedQty',
+  'action count (manual)': 'actionCount',
+  'previous action date': 'previousAction',
+  'rejected vehicles qty (auto)': 'rejectedQty',
+  'last recurrence': 'lastRecurrence',
+  'live status': 'status',
+  'actual closure date': 'actualClosure',
+  'status override (optional)': 'statusOverride'
+}
+
+const EMPTY_ROW: QualityFollowUpRow = {
+  canNo: '',
+  model: '',
+  problem: '',
+  defectType: '',
+  defectPart: '',
+  problemClass: '',
+  rootCause: '',
+  reportStations: '',
+  reportRejects: '',
+  stations: '',
+  assemblyStation: '',
+  targetQty: '',
+  actionStart: '',
+  caseId: '',
+  targetClosure: '',
+  inspectedQty: '',
+  actionCount: '',
+  previousAction: '',
+  rejectedQty: '',
+  lastRecurrence: '',
+  status: '',
+  actualClosure: '',
+  statusOverride: ''
+}
+
+export type ReportStationReject = { station: string; qty: string }
+
+export function parseReportStationRejects(row: Pick<QualityFollowUpRow, 'reportRejects' | 'reportStations' | 'rejectedQty'>): ReportStationReject[] {
+  const raw = row.reportRejects?.trim() ?? ''
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as unknown
+      if (Array.isArray(parsed)) {
+        return parsed.flatMap(item => {
+          if (!item || typeof item !== 'object') return []
+          const station = String((item as { station?: unknown }).station ?? '').trim()
+          if (!station) return []
+          return [{ station, qty: String((item as { qty?: unknown }).qty ?? '').trim() }]
+        })
+      }
+    } catch {
+      /* older rows keep the station list */
+    }
+  }
+  const stations = (row.reportStations ?? '').split(/[,،]/).map(part => part.trim()).filter(Boolean)
+  if (stations.length === 1 && row.rejectedQty.trim()) return [{ station: stations[0] ?? '', qty: row.rejectedQty.trim() }]
+  return stations.map(station => ({ station, qty: '' }))
+}
+
+export function reportRejectsPayload(items: ReportStationReject[], legacyQty = ''): {
+  reportRejects: string
+  reportStations: string
+  rejectedQty: string
+} {
+  const clean = items
+    .map(item => ({ station: item.station.trim(), qty: item.qty.trim() }))
+    .filter(item => item.station)
+  const entered = clean.filter(item => item.qty !== '' && Number.isFinite(Number(item.qty)))
+  const rejectedQty = entered.length
+    ? String(entered.reduce((sum, item) => sum + Number(item.qty), 0))
+    : legacyQty.trim()
+  return {
+    reportRejects: clean.length > 0 ? JSON.stringify(clean) : '',
+    reportStations: clean.map(item => item.station).join('، '),
+    rejectedQty
+  }
+}
+
+function headerName(cell: string): string {
+  return cell.split('\n')[0]?.trim().toLowerCase() ?? ''
+}
+
+/** Follow Up sheet: bilingual header row, then one case per row. */
+export function parseQualityFollowUpCsv(csv: string): QualityFollowUpRow[] {
+  const parsed = Papa.parse<string[]>(csv, { skipEmptyLines: 'greedy' })
+  const table = parsed.data.filter(row => row.some(cell => cell.trim() !== ''))
+  if (table.length === 0) return []
+
+  const columns = new Map<keyof QualityFollowUpRow, number>()
+  table[0].forEach((cell, index) => {
+    const field = HEADER_FIELDS[headerName(cell)]
+    if (field) columns.set(field, index)
+  })
+
+  const rows: QualityFollowUpRow[] = []
+  for (const raw of table.slice(1)) {
+    const row = { ...EMPTY_ROW }
+    for (const [field, index] of columns) row[field] = raw[index]?.trim() ?? ''
+    if (!row.problem) continue
+    rows.push(row)
+  }
+  return rows
+}
+
+export function qualityFollowUpStatus(row: QualityFollowUpRow): string {
+  return row.statusOverride.trim() || row.status.trim()
+}
+
+export async function loadQualityFollowUpRows(): Promise<QualityFollowUpRow[]> {
+  const url = `https://docs.google.com/spreadsheets/d/${QUALITY_FOLLOW_UP_SHEET_ID}/export?format=csv&gid=${QUALITY_FOLLOW_UP_SHEET_GID}&cb=${Date.now()}`
+  const response = await fetch(url)
+  if (!response.ok) throw new Error('Quality sheet is not available')
+  const csv = await response.text()
+  if (csv.trimStart().startsWith('<')) throw new Error('Quality sheet is not shared for viewing')
+  return parseQualityFollowUpCsv(csv)
+}

@@ -91,7 +91,7 @@ export function DepartmentTopBar() {
   const showSectionNav = !showProfile && !isGlobalHomeActive && (isSettingsActive || hasSectionPages)
 
   const rowCls =
-    'flex gap-1 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+    'flex snap-x gap-1 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
 
   function departmentActive(id: DepartmentId) {
     return (
@@ -121,7 +121,7 @@ export function DepartmentTopBar() {
   }
 
   return (
-    <div className="rounded-xl border border-slate-700/70 bg-slate-950/95 px-1.5 py-1 shadow-lg shadow-black/25 backdrop-blur-md">
+    <div className="rounded-xl border border-slate-700/70 bg-slate-950/95 px-1 py-1 shadow-lg shadow-black/25 backdrop-blur-md sm:px-1.5">
       <div className="flex flex-col gap-1">
         <div className={rowCls}>
           {departments.map(dept => (

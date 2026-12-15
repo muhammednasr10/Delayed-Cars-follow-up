@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import { useLang } from '../../i18n/LanguageContext'
 import { inputCls } from '../FormField'
-import { type FishboneCategory, type QualityNoteFishbone } from '../../Utils/qualityNoteFishbone'
+import { type FishboneCause, type FishboneCategory, type QualityNoteFishbone } from '../../Utils/qualityNoteFishbone'
 
 const BONE_TONE: Record<FishboneCategory, string> = {
   man: 'border-cyan-500/40 bg-cyan-500/10 text-cyan-100',
@@ -26,12 +26,14 @@ function CauseCard({
   category,
   causes,
   onAdd,
-  onRemove
+  onRemove,
+  onAction
 }: {
   category: FishboneCategory
-  causes: string[]
+  causes: FishboneCause[]
   onAdd: (text: string) => void
   onRemove: (index: number) => void
+  onAction: (index: number, action: string) => void
 }) {
   const { t } = useLang()
   const [draft, setDraft] = useState('')
@@ -48,26 +50,33 @@ function CauseCard({
       <p className="mb-2 text-center text-[11px] font-black uppercase tracking-wide">
         {t(`qualityNotes.fishbone.${category}`)}
       </p>
-      <div className="mb-2 flex min-h-[2.5rem] flex-wrap justify-center gap-1">
+      <div className="mb-2 flex min-h-[2.5rem] flex-col gap-1.5">
         {causes.length === 0 ? (
-          <span className="text-[10px] font-medium text-slate-400">{t('qualityNotes.fishbone.emptyBone')}</span>
+          <span className="text-center text-[10px] font-medium text-slate-400">{t('qualityNotes.fishbone.emptyBone')}</span>
         ) : (
           causes.map((cause, index) => (
-            <span
-              key={`${cause}-${index}`}
-              title={cause}
-              className="inline-flex max-w-full items-center gap-1 rounded-lg border border-white/10 bg-slate-950/50 px-2 py-1 text-[11px] font-bold text-white"
-            >
-              <span className="max-w-[9rem] truncate sm:max-w-[11rem]">{cause}</span>
-              <button
-                type="button"
-                className="shrink-0 text-slate-400 hover:text-rose-300"
-                onClick={() => onRemove(index)}
-                aria-label={t('common.delete')}
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </span>
+            <div key={`${cause.text}-${index}`} className="rounded-lg border border-white/10 bg-slate-950/50 p-1.5">
+              <div className="mb-1 flex items-start justify-between gap-1">
+                <span title={cause.text} className="text-[11px] font-bold text-white">
+                  {cause.text}
+                </span>
+                <button
+                  type="button"
+                  className="shrink-0 text-slate-400 hover:text-rose-300"
+                  onClick={() => onRemove(index)}
+                  aria-label={t('common.delete')}
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+              <input
+                className={`${inputCls()} py-1.5 text-xs`}
+                value={cause.action}
+                placeholder={t('qualityNotes.fishbone.actionPh')}
+                aria-label={`${t('qualityNotes.fishbone.action')}: ${cause.text}`}
+                onChange={event => onAction(index, event.target.value)}
+              />
+            </div>
           ))
         )}
       </div>
@@ -102,7 +111,7 @@ function CauseCard({
 export function QualityNoteFishboneDiagram({ value, problem, onChange }: Props) {
   const { t } = useLang()
 
-  function patch(category: FishboneCategory, nextCauses: string[]) {
+  function patch(category: FishboneCategory, nextCauses: FishboneCause[]) {
     onChange({
       v: 1,
       causes: { ...value.causes, [category]: nextCauses }
@@ -114,6 +123,7 @@ export function QualityNoteFishboneDiagram({ value, problem, onChange }: Props) 
       <p className="text-center text-[11px] font-bold uppercase tracking-wide text-slate-400">
         {t('qualityNotes.fishbone.title')}
       </p>
+      <p className="text-center text-[11px] font-bold text-cyan-200">{t('qualityNotes.fishbone.pairedHint')}</p>
       <div className="grid gap-3 lg:grid-cols-[1fr_auto]" dir="ltr">
         <div className="space-y-2">
           <div className="grid gap-2 sm:grid-cols-3">
@@ -122,11 +132,17 @@ export function QualityNoteFishboneDiagram({ value, problem, onChange }: Props) 
                 key={category}
                 category={category}
                 causes={value.causes[category]}
-                onAdd={text => patch(category, [...value.causes[category], text])}
+                onAdd={text => patch(category, [...value.causes[category], { text, action: '' }])}
                 onRemove={index =>
                   patch(
                     category,
                     value.causes[category].filter((_, itemIndex) => itemIndex !== index)
+                  )
+                }
+                onAction={(index, action) =>
+                  patch(
+                    category,
+                    value.causes[category].map((item, itemIndex) => (itemIndex === index ? { ...item, action } : item))
                   )
                 }
               />
@@ -148,11 +164,17 @@ export function QualityNoteFishboneDiagram({ value, problem, onChange }: Props) 
                 key={category}
                 category={category}
                 causes={value.causes[category]}
-                onAdd={text => patch(category, [...value.causes[category], text])}
+                onAdd={text => patch(category, [...value.causes[category], { text, action: '' }])}
                 onRemove={index =>
                   patch(
                     category,
                     value.causes[category].filter((_, itemIndex) => itemIndex !== index)
+                  )
+                }
+                onAction={(index, action) =>
+                  patch(
+                    category,
+                    value.causes[category].map((item, itemIndex) => (itemIndex === index ? { ...item, action } : item))
                   )
                 }
               />

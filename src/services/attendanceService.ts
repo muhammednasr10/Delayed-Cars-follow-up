@@ -228,6 +228,24 @@ export function computeDailyAttendanceEfficiency(
   return result
 }
 
+/** الحاضر والمتأخر اليوم. من غير سجل يتاخد افتراضي يوم الخطة. */
+export function peopleOnDuty<T extends { id: string }>(
+  people: T[],
+  dayRecords: { employeeId: string; workDate: string; status: AttendanceDayStatus }[],
+  today = localTodayIso(),
+  planDayType: PlanDayType | null = 'work'
+): T[] {
+  const byEmp = new Map<string, AttendanceDayStatus>()
+  for (const record of dayRecords) {
+    if (record.workDate === today) byEmp.set(record.employeeId, record.status)
+  }
+  const defaultStatus = attendanceDefaultsFromPlanDay(planDayType).status
+  return people.filter(person => {
+    const status = byEmp.get(person.id) ?? defaultStatus
+    return status === 'present' || status === 'late'
+  })
+}
+
 /** عدد الحاضرين اليوم (حاضر + متأخر). من غير سجل يتاخد افتراضي يوم الخطة، زي كفاءة الحضور. */
 export function countPresentToday(
   employeeIds: string[],
@@ -235,17 +253,12 @@ export function countPresentToday(
   today = localTodayIso(),
   planDayType: PlanDayType | null = 'work'
 ): number {
-  const byEmp = new Map<string, AttendanceDayStatus>()
-  for (const r of dayRecords) {
-    if (r.workDate === today) byEmp.set(r.employeeId, r.status)
-  }
-  const defaultStatus = attendanceDefaultsFromPlanDay(planDayType).status
-  let present = 0
-  for (const employeeId of employeeIds) {
-    const status = byEmp.get(employeeId) ?? defaultStatus
-    if (status === 'present' || status === 'late') present++
-  }
-  return present
+  return peopleOnDuty(
+    employeeIds.map(id => ({ id })),
+    dayRecords,
+    today,
+    planDayType
+  ).length
 }
 
 const TODAY_STATUS_KEYS = ['vacation', 'sick', 'absent', 'permission', 'late'] as const

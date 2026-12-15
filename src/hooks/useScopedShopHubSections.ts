@@ -20,7 +20,7 @@ import { getMissingParts } from '../services/missingPartsService'
 import { getProductionPlanDayType } from '../services/productionPlanWorkDayDailyService'
 import { isProductivityRecorder } from '../Utils/assemblyAreas'
 import { homeProductivityCardVisible } from '../config/pageTabAccess'
-import { buildAttendanceHubStats } from '../Utils/attendanceHubStats'
+import { attendanceRoleSnapshot, buildAttendanceHubStats, type AttendanceRoleCount } from '../Utils/attendanceHubStats'
 import { employeeMatchesOrgFilter } from '../Utils/employeeOrgPicker'
 import { useCanReportMissingPart } from './useCanReportMissingPart'
 import { useCanViewPage } from './useCanViewPage'
@@ -55,6 +55,10 @@ export function useScopedShopHubSections(orgUnitId: string | null, refreshKey = 
   const [efficiency, setEfficiency] = useState<number | null>(null)
   const [presentTodayCount, setPresentTodayCount] = useState(0)
   const [workforceCount, setWorkforceCount] = useState(0)
+  const [currentWorkforceCount, setCurrentWorkforceCount] = useState(0)
+  const [presentByRole, setPresentByRole] = useState<AttendanceRoleCount[]>([])
+  const [currentByRole, setCurrentByRole] = useState<AttendanceRoleCount[]>([])
+  const [plannedByRole, setPlannedByRole] = useState<AttendanceRoleCount[]>([])
   const [statusCounts, setStatusCounts] = useState({
     vacation: 0,
     sick: 0,
@@ -96,9 +100,14 @@ export function useScopedShopHubSections(orgUnitId: string | null, refreshKey = 
         const parent = unit?.parentId ? orgUnits.find(item => item.id === unit.parentId) : null
         const dmPlanned = unit && (isDmOrgName(unit.name) || (parent && isDmOrgName(parent.name))) ? planned.dm : undefined
         const denominator = resolveHeadcountDenominator(shopPeople, activeEmployees, orgUnits, planned, dmPlanned)
+        const roles = attendanceRoleSnapshot(shopPeople, activeEmployees, orgUnits, planned, dayRecords, today, planDayType)
         setEfficiency(orgUnitId ? attendanceEfficiencyPct(present, denominator) : null)
         setPresentTodayCount(present)
         setWorkforceCount(denominator)
+        setCurrentWorkforceCount(roles.currentCount)
+        setPresentByRole(roles.presentByRole)
+        setCurrentByRole(roles.currentByRole)
+        setPlannedByRole(roles.plannedByRole)
         setStatusCounts(
           orgUnitId
             ? countTodayAttendanceByStatus(activeIds, dayRecords, today)
@@ -110,6 +119,10 @@ export function useScopedShopHubSections(orgUnitId: string | null, refreshKey = 
           setEfficiency(null)
           setPresentTodayCount(0)
           setWorkforceCount(0)
+          setCurrentWorkforceCount(0)
+          setPresentByRole([])
+          setCurrentByRole([])
+          setPlannedByRole([])
         }
       })
       .finally(() => {
@@ -181,6 +194,10 @@ export function useScopedShopHubSections(orgUnitId: string | null, refreshKey = 
     efficiency,
     presentTodayCount,
     workforceCount,
+    currentWorkforceCount,
+    presentByRole,
+    currentByRole,
+    plannedByRole,
     statusCounts
   }).map(stat => (!orgUnitId && !attendanceLoading ? { ...stat, value: DASH } : stat))
 

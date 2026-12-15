@@ -12,8 +12,10 @@ export function useEmployees() {
     setLoading(true)
     setError('')
     try {
-      await moveSuspendedEmployeesToFormer().catch(() => 0)
-      setEmployees(await getEmployees())
+      const list = await getEmployees()
+      setEmployees(list)
+      const moved = await moveSuspendedEmployeesToFormer(list)
+      if (moved > 0) setEmployees(await getEmployees())
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load employees')
     } finally {

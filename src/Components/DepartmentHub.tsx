@@ -2,6 +2,20 @@ import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { HubStatCard, type HubCardAccent } from './HubStatCard'
 
+export type HubStatBreakdown = { label: string; count: number }
+
+export type HubStatPart = {
+  label: string
+  value: string | number
+  breakdown?: HubStatBreakdown[]
+}
+
+export type HubStat = {
+  label: string
+  value: string | number
+  parts?: HubStatPart[]
+}
+
 export type HubCard = {
   key: string
   title: string
@@ -15,7 +29,7 @@ export type HubCard = {
   wide?: boolean
   /** stack: صف كامل لكل إحصائية | productivity-pairs: عمود دخول + عمود خروج */
   statsLayout?: 'default' | 'stack' | 'productivity-pairs'
-  stats?: { label: string; value: string | number }[]
+  stats?: HubStat[]
   footerAction?: { label: string; onClick: () => void }
 }
 

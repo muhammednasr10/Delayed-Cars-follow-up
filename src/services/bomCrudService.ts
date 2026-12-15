@@ -158,6 +158,57 @@ export type BomListResult = {
 const BOM_FETCH_CHUNK = 200
 const BOM_GROUPING_MAX_ROWS = 8000
 
+export type IplPartHit = {
+  id: string
+  name: string
+  partNumber: string
+}
+
+function iplFilterToken(value: string): string {
+  return value.trim().replace(/[%(),]/g, '')
+}
+
+/** أجزاء IPL المطابقة لنص البحث وأحد الموديلات المختارة. */
+export async function searchIplPartsForModels(modelNames: string[], term: string): Promise<IplPartHit[]> {
+  const text = iplFilterToken(term)
+  const models = [...new Set(modelNames.map(iplFilterToken).filter(Boolean))]
+  if (!text || models.length === 0) return []
+
+  const batches = await Promise.all(
+    models.map(async model => {
+      const { data, error } = await client()
+        .from('v_bom_items_detail')
+        .select('id, part_number, part_name_ar, part_name, part_name_en')
+        .or(
+          `and(or(part_number.ilike.%${text}%,part_name.ilike.%${text}%,part_name_ar.ilike.%${text}%,part_name_en.ilike.%${text}%),or(vehicle_model_name.ilike.%${model}%,applicable_models_text.ilike.%${model}%))`
+        )
+        .limit(12)
+      if (error) return []
+      return (data ?? []) as {
+        id: string
+        part_number: string | null
+        part_name_ar: string | null
+        part_name: string | null
+        part_name_en: string | null
+      }[]
+    })
+  )
+
+  const seen = new Set<string>()
+  const hits: IplPartHit[] = []
+  for (const row of batches.flat()) {
+    const name = row.part_name_ar?.trim() || row.part_name?.trim() || row.part_name_en?.trim() || ''
+    const partNumber = row.part_number?.trim() || ''
+    if (!name && !partNumber) continue
+    const key = `${partNumber}|${name}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    hits.push({ id: row.id, name: name || partNumber, partNumber })
+    if (hits.length >= 12) break
+  }
+  return hits
+}
+
 export async function getBomItems(filters: BomListFilters = {}): Promise<BomListResult> {
   const page = filters.page ?? 1
   const pageSize = Math.min(filters.pageSize ?? 50, 200)

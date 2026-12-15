@@ -46,7 +46,10 @@ export function HeaderPeriodControl() {
       >
         <ChevronRight className="h-4 w-4" />
       </button>
-      <span className="min-w-[6.5rem] px-1 text-center text-[11px] font-black leading-tight text-white sm:min-w-[8.5rem] sm:text-xs">
+      <span
+        title={label}
+        className="max-w-[6.5rem] truncate px-1 text-center text-[11px] font-black leading-tight text-white sm:max-w-none sm:min-w-[8.5rem] sm:text-xs"
+      >
         {label}
       </span>
       <button

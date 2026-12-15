@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import { LogIn, LogOut, Plus } from 'lucide-react'
-import type { HubCard } from './DepartmentHub'
+import type { HubCard, HubStat, HubStatPart } from './DepartmentHub'
 import { useLang } from '../i18n/LanguageContext'
 
 export type HubCardAccent =
@@ -157,11 +158,61 @@ type Props = {
   card: HubCard
 }
 
+function RoleHoverValue({ part, valueClass }: { part: HubStatPart; valueClass: string }) {
+  const [open, setOpen] = useState(false)
+  const [box, setBox] = useState<{ top: number; left: number } | null>(null)
+  const rows = part.breakdown ?? []
+
+  function place(target: HTMLElement) {
+    const rect = target.getBoundingClientRect()
+    setBox({ top: rect.bottom + 6, left: rect.left + rect.width / 2 })
+  }
+
+  return (
+    <span
+      className="relative z-20 block"
+      onMouseEnter={event => {
+        if (rows.length === 0) return
+        place(event.currentTarget)
+        setOpen(true)
+      }}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        className={`w-full ${rows.length > 0 ? 'cursor-help underline decoration-dotted underline-offset-4' : ''}`}
+        onClick={event => {
+          event.stopPropagation()
+          if (rows.length === 0) return
+          place(event.currentTarget)
+          setOpen(current => !current)
+        }}
+      >
+        <span className="block text-[10px] font-bold leading-snug text-slate-300">{part.label}</span>
+        <span className={`mt-1 block font-black tabular-nums leading-none ${valueClass} text-2xl`}>{part.value}</span>
+      </button>
+      {open && box && rows.length > 0 && (
+        <span
+          className="fixed z-[80] w-44 -translate-x-1/2 rounded-xl border border-slate-700 bg-slate-900 p-2 text-start shadow-xl"
+          style={{ top: box.top, left: box.left }}
+        >
+          {rows.map(row => (
+            <span key={row.label} className="flex items-center justify-between gap-3 rounded-lg px-2 py-1 text-xs">
+              <span className="font-bold text-slate-200">{row.label}</span>
+              <span className="tabular-nums font-black text-cyan-200">{row.count}</span>
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
+  )
+}
+
 function StackStats({
   stats,
   theme
 }: {
-  stats: { label: string; value: string | number }[]
+  stats: HubStat[]
   theme: (typeof themes)[HubCardAccent]
 }) {
   const [primary, ...rest] = stats
@@ -206,7 +257,7 @@ function ProductivityPairStats({
   theme,
   t
 }: {
-  stats: { label: string; value: string | number }[]
+  stats: HubStat[]
   theme: (typeof themes)[HubCardAccent]
   t: (key: string) => string
 }) {
@@ -327,15 +378,26 @@ export function HubStatCard({ card }: Props) {
               }`}
             >
               {stats.map(stat => (
-                <div key={stat.label} className={`rounded-xl border px-3 py-3 text-center ${theme.statBox}`}>
+                <div
+                  key={stat.label}
+                  className={`rounded-xl border px-3 py-3 text-center ${theme.statBox} ${stat.parts ? 'col-span-full' : ''}`}
+                >
                   <p className={`text-[10px] font-bold uppercase tracking-wider ${theme.statLabel}`}>{stat.label}</p>
-                  <p
-                    className={`mt-1 font-black tabular-nums leading-none tracking-tight ${theme.statValue} ${
-                      compactStats ? 'text-xl sm:text-2xl' : 'text-3xl'
-                    }`}
-                  >
-                    {stat.value}
-                  </p>
+                  {stat.parts ? (
+                    <div className="mt-2 grid grid-cols-3 gap-2">
+                      {stat.parts.map(part => (
+                        <RoleHoverValue key={part.label} part={part} valueClass={theme.statValue} />
+                      ))}
+                    </div>
+                  ) : (
+                    <p
+                      className={`mt-1 font-black tabular-nums leading-none tracking-tight ${theme.statValue} ${
+                        compactStats ? 'text-xl sm:text-2xl' : 'text-3xl'
+                      }`}
+                    >
+                      {stat.value}
+                    </p>
+                  )}
                 </div>
               ))}
             </div>
