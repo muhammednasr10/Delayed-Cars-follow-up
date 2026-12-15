@@ -138,7 +138,15 @@ export function parseQualityFollowUpCsv(csv: string): QualityFollowUpRow[] {
   const rows: QualityFollowUpRow[] = []
   for (const raw of table.slice(1)) {
     const row = { ...EMPTY_ROW }
-    for (const [field, index] of columns) row[field] = raw[index]?.trim() ?? ''
+    for (const [field, index] of columns) {
+      const value = raw[index]?.trim() ?? ''
+      if (field === 'problemClass') {
+        row.problemClass =
+          value === 'appearance' || value === 'function' || value === 'safety' || value === 'repeat' ? value : ''
+        continue
+      }
+      row[field] = value
+    }
     if (!row.problem) continue
     rows.push(row)
   }

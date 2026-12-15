@@ -1,10 +1,11 @@
 /// <reference types="vitest/config" />
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { handleQualityFollowUpApi } from './src/Utils/qualityFollowUpSync'
 
-function readRequestBody(req: { on: (event: string, listener: (value?: unknown) => void) => void }): Promise<string> {
+function readRequestBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
     let raw = ''
     req.on('data', chunk => {
@@ -23,7 +24,7 @@ function qualityFollowUpApi(): Plugin {
       return () => {
         server.middlewares.stack.unshift({
           route: '',
-          handle(req, res, next) {
+          handle(req: IncomingMessage, res: ServerResponse, next: (err?: unknown) => void) {
             const path = req.url?.split('?')[0]
             if (path !== '/api/quality-follow-up') {
               next()
