@@ -12,16 +12,31 @@ const TONES: Record<Tone, string> = {
 export function QualityStatPill({
   label,
   value,
-  tone = 'emerald'
+  tone = 'emerald',
+  active = false,
+  onClick
 }: {
   label: string
   value: string
   tone?: Tone
+  active?: boolean
+  onClick?: () => void
 }) {
+  const className = `rounded-xl border p-4 text-start ${TONES[tone]} ${
+    active ? 'ring-2 ring-white/70' : ''
+  } ${onClick ? 'cursor-pointer hover:brightness-110' : ''}`
+  if (!onClick) {
+    return (
+      <div className={className}>
+        <p className="text-xs font-bold text-slate-400">{label}</p>
+        <p className="mt-1 text-2xl font-black">{value}</p>
+      </div>
+    )
+  }
   return (
-    <div className={`rounded-xl border p-4 ${TONES[tone]}`}>
+    <button type="button" onClick={onClick} className={className}>
       <p className="text-xs font-bold text-slate-400">{label}</p>
       <p className="mt-1 text-2xl font-black">{value}</p>
-    </div>
+    </button>
   )
 }

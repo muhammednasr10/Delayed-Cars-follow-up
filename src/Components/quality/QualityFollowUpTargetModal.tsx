@@ -4,13 +4,24 @@ import { useLang } from '../../i18n/LanguageContext'
 import { Field, inputCls } from '../FormField'
 import { Modal } from '../Modal'
 
+export type RejectedLimitScope = 'total' | 'station'
+
 type Props = {
   open: boolean
   target: number | null
   rejectedLimit: number | null
+  rejectedScope: RejectedLimitScope
   defectTypes: string[]
+  models: string[]
+  modelTargets: Record<string, number>
   onClose: () => void
-  onSave: (target: number | null, rejectedLimit: number | null, defectTypes: string[]) => void
+  onSave: (
+    target: number | null,
+    rejectedLimit: number | null,
+    defectTypes: string[],
+    rejectedScope: RejectedLimitScope,
+    modelTargets: Record<string, number>
+  ) => void
 }
 
 function positiveNumber(value: string): number | null {
@@ -18,20 +29,39 @@ function positiveNumber(value: string): number | null {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null
 }
 
-export function QualityFollowUpTargetModal({ open, target, rejectedLimit, defectTypes, onClose, onSave }: Props) {
+export function QualityFollowUpTargetModal({
+  open,
+  target,
+  rejectedLimit,
+  rejectedScope,
+  defectTypes,
+  models,
+  modelTargets,
+  onClose,
+  onSave
+}: Props) {
   const { t } = useLang()
   const [value, setValue] = useState('')
   const [rejected, setRejected] = useState('')
+  const [scope, setScope] = useState<RejectedLimitScope>('total')
   const [types, setTypes] = useState<string[]>([])
   const [typeDraft, setTypeDraft] = useState('')
+  const [targets, setTargets] = useState<Record<string, string>>({})
 
   useEffect(() => {
     if (!open) return
     setValue(target == null ? '' : String(target))
     setRejected(rejectedLimit == null ? '' : String(rejectedLimit))
+    setScope(rejectedScope)
     setTypes(defectTypes)
     setTypeDraft('')
-  }, [open, target, rejectedLimit, defectTypes])
+    const next: Record<string, string> = {}
+    for (const name of models) {
+      const qty = modelTargets[name]
+      next[name] = qty == null ? '' : String(qty)
+    }
+    setTargets(next)
+  }, [open, target, rejectedLimit, rejectedScope, defectTypes, models, modelTargets])
 
   function addType() {
     const next = typeDraft.trim()
@@ -41,7 +71,12 @@ export function QualityFollowUpTargetModal({ open, target, rejectedLimit, defect
   }
 
   function save() {
-    onSave(positiveNumber(value), positiveNumber(rejected), types)
+    const nextTargets: Record<string, number> = {}
+    for (const [name, raw] of Object.entries(targets)) {
+      const qty = positiveNumber(raw)
+      if (qty) nextTargets[name] = qty
+    }
+    onSave(positiveNumber(value), positiveNumber(rejected), types, scope, nextTargets)
     onClose()
   }
 
@@ -75,6 +110,28 @@ export function QualityFollowUpTargetModal({ open, target, rejectedLimit, defect
           />
         </Field>
         <p className="-mt-1 text-xs text-slate-400">{t('qualityNotes.followUp.targetHint')}</p>
+        <Field label={t('qualityNotes.followUp.targetPerModel')}>
+          {models.length === 0 ? (
+            <p className="text-xs text-slate-500">{t('qualityNotes.followUp.targetPerModelEmpty')}</p>
+          ) : (
+            <div className="max-h-40 space-y-2 overflow-auto">
+              {models.map(name => (
+                <label key={name} className="flex items-center justify-between gap-2 text-sm text-slate-200">
+                  <span className="truncate font-bold">{name}</span>
+                  <input
+                    type="number"
+                    min={1}
+                    className={`${inputCls()} w-24`}
+                    value={targets[name] ?? ''}
+                    placeholder={value || '—'}
+                    onChange={event => setTargets(current => ({ ...current, [name]: event.target.value }))}
+                  />
+                </label>
+              ))}
+            </div>
+          )}
+        </Field>
+        <p className="-mt-1 text-xs text-slate-400">{t('qualityNotes.followUp.targetPerModelHint')}</p>
         <Field label={t('qualityNotes.followUp.rejectedLimit')}>
           <input
             type="number"
@@ -85,6 +142,16 @@ export function QualityFollowUpTargetModal({ open, target, rejectedLimit, defect
           />
         </Field>
         <p className="text-xs text-slate-400">{t('qualityNotes.followUp.rejectedHint')}</p>
+        <Field label={t('qualityNotes.followUp.rejectedScope')}>
+          <div className="flex flex-col gap-2">
+            {(['total', 'station'] as const).map(option => (
+              <label key={option} className="flex items-center gap-2 text-sm font-bold text-slate-200">
+                <input type="radio" name="rejected-scope" checked={scope === option} onChange={() => setScope(option)} />
+                {t(option === 'total' ? 'qualityNotes.followUp.rejectedScopeTotal' : 'qualityNotes.followUp.rejectedScopeStation')}
+              </label>
+            ))}
+          </div>
+        </Field>
         <Field label={t('qualityNotes.followUp.defectTypes')}>
           <div className="flex gap-2">
             <input

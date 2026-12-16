@@ -13,6 +13,8 @@ import {
 import type { SystemRole } from '../../Types/permissions'
 import type { UserAccountDetail } from '../../Types/permissions'
 import type { Employee } from '../../Types/employee'
+import type { JobRole } from '../../Types/enums'
+import { listJobDefaultRoles, type JobDefaultRoleMap } from '../../services/jobDefaultRoleService'
 
 type Props = {
   open: boolean
@@ -35,6 +37,7 @@ export function UserAccountFormModal({ open, mode, user, roles, employees, onClo
   const [resetPw, setResetPw] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [jobDefaults, setJobDefaults] = useState<JobDefaultRoleMap>({})
 
   useEffect(() => {
     if (!open) return
@@ -55,6 +58,20 @@ export function UserAccountFormModal({ open, mode, user, roles, employees, onClo
       setIsActive(true)
     }
   }, [open, mode, user, roles])
+
+  useEffect(() => {
+    if (!open) return
+    void listJobDefaultRoles()
+      .then(setJobDefaults)
+      .catch(() => setJobDefaults({}))
+  }, [open])
+
+  function pickEmployee(employeeIdNext: string) {
+    setEmployeeId(employeeIdNext)
+    const job = employees.find(employee => employee.id === employeeIdNext)?.jobRole as JobRole | undefined
+    const roleId = job ? jobDefaults[job] : undefined
+    if (roleId) setSystemRoleId(roleId)
+  }
 
   async function save() {
     setBusy(true)
@@ -178,7 +195,7 @@ export function UserAccountFormModal({ open, mode, user, roles, employees, onClo
           </select>
         </Field>
         <Field label={t('permissions.employee')}>
-          <select className={inputCls()} value={employeeId} onChange={e => setEmployeeId(e.target.value)}>
+          <select className={inputCls()} value={employeeId} onChange={e => pickEmployee(e.target.value)}>
             <option value="">{t('permissions.noEmployee')}</option>
             {employees.map(e => (
               <option key={e.id} value={e.id}>

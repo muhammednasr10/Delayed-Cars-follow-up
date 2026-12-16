@@ -3,7 +3,9 @@ import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useLang } from '../../i18n/LanguageContext'
 import { ExportableTable } from '../ExportableTable'
 import { ConfirmDialog } from '../ConfirmDialog'
+import { filterQualityNotes, type NoteRecordFilters } from '../../Utils/qualityNoteRecordFilters'
 import { QualityNoteFormModal } from './QualityNoteFormModal'
+import { QualityNotesRecordFilters } from './QualityNotesRecordFilters'
 import { QualityNoteStatusSelect } from './QualityNoteStatusSelect'
 import { QualityRepairTimeBadge, QualitySeverityBadge } from './qualityNoteBadges'
 import { QUALITY_NOTE_CELL } from './qualityNoteConstants'
@@ -47,6 +49,17 @@ export function QualityNotesRecordTab({
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [statusBusyId, setStatusBusyId] = useState('')
+  const [filters, setFilters] = useState<NoteRecordFilters>({
+    query: '',
+    dateFrom: '',
+    dateTo: '',
+    models: [],
+    stations: [],
+    severities: [],
+    statuses: []
+  })
+
+  const filtered = useMemo(() => filterQualityNotes(items, filters), [filters, items])
 
   const categoryLabel = useMemo(
     () => (code: string) => mpLookupLabel(categories, code, lang) || code,
@@ -109,7 +122,8 @@ export function QualityNotesRecordTab({
       </div>
 
       <div className="card-industrial overflow-hidden">
-        <ExportableTable filename="quality-notes" title={t('qualityNotes.title')} rowCount={items.length}>
+        <QualityNotesRecordFilters items={items} filters={filters} onChange={patch => setFilters(current => ({ ...current, ...patch }))} />
+        <ExportableTable filename="quality-notes" title={t('qualityNotes.title')} rowCount={filtered.length}>
           <div className="overflow-x-auto">
             <table className="w-full text-center text-sm">
               <thead className="bg-slate-950/90">
@@ -140,14 +154,14 @@ export function QualityNotesRecordTab({
                       {t('common.loading')}
                     </td>
                   </tr>
-                ) : items.length === 0 ? (
+                ) : filtered.length === 0 ? (
                   <tr>
                     <td colSpan={COL_COUNT} className="px-4 py-12 text-slate-500">
-                      {t('qualityNotes.empty')}
+                      {items.length === 0 ? t('qualityNotes.empty') : t('common.noResults')}
                     </td>
                   </tr>
                 ) : (
-                  items.map(row => (
+                  filtered.map(row => (
                     <tr key={row.id} className="bg-slate-900/30 hover:bg-slate-800/40">
                       <td className={`${QUALITY_NOTE_CELL} text-slate-300`}>{formatDate(row.notedAt)}</td>
                       <td

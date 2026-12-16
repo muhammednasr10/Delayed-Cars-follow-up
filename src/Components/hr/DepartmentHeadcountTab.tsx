@@ -101,6 +101,7 @@ export function DepartmentHeadcountTab() {
                   </td>
                   <td className="px-3 py-2 text-center">
                     <RegisteredHeadcountBreakdown
+                      title={row.unit.name}
                       total={row.registered}
                       byRole={row.byRole}
                       labelFor={role => t(`jobRole.${role}`)}

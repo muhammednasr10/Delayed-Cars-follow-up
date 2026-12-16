@@ -35,7 +35,7 @@ import { lineShopNavItems, type LineShopArea } from '../navigation/lineShopNav'
 import { DEPARTMENTS, departmentAccentClass } from '../config/departments'
 import { DeveloperCredit } from './DeveloperCredit'
 import type { DepartmentId, EngineeringPage, ProductionPage } from '../Types/navigation'
-import { SETTINGS_TAB_ORDER, PRODUCTION_AREA_ORDER, BOM_TAB_ORDER, bomTabPermissionKey } from '../Types/navigation'
+import { PRODUCTION_AREA_ORDER, BOM_TAB_ORDER, bomTabPermissionKey } from '../Types/navigation'
 import { useDepartmentNavPages } from '../hooks/useDepartmentNavPages'
 
 type PageChild = { key: string; label: string; onClick: () => void; visible?: boolean; icon?: LucideIcon }
@@ -243,7 +243,7 @@ export function AppSidebar() {
         department: 'production',
         productionArea: 'assembly',
         productionPage: 'settings',
-        settingsTab: SETTINGS_TAB_ORDER[0],
+        settingsTab: 'administrations',
         showGlobalHome: false
       })
   }
@@ -380,10 +380,11 @@ export function AppSidebar() {
       key: 'notes',
       label: t('qualityNotes.title'),
       visible: canViewQuality,
-      onNavigate: () => sidebarNav({ department: 'quality', qualityTab: 'followUp' }),
+      onNavigate: () => sidebarNav({ department: 'quality', qualityTab: 'home' }),
       children: (['followUp', 'record', 'study'] as const).map(key => ({
         key,
         label: t(`qualityNotes.tabs.${key}`),
+        visible: navLoading || canViewTab('quality_notes', key),
         onClick: () => sidebarNav({ department: 'quality', qualityTab: key })
       }))
     }

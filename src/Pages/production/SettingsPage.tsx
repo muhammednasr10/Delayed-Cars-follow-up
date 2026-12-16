@@ -8,6 +8,7 @@ import type { FactoryOrgUnit } from '../../Types/factoryOrg'
 import type { VehicleColor, VehicleModel } from '../../Types/settings'
 import { SETTINGS_TAB_ORDER, type SettingsTab } from '../../Types/navigation'
 import { UsersPermissionsPanel } from '../../Components/permissions/UsersPermissionsPanel'
+import { CompanyJobsTab } from '../../Components/permissions/CompanyJobsTab'
 import { supabase } from '../../lib/supabase'
 import { ModelsHierarchySection } from '../../Components/ModelsHierarchySection'
 import { FactoryOrgHierarchySection } from '../../Components/FactoryOrgHierarchySection'
@@ -203,6 +204,17 @@ export function SettingsPage() {
           setupRequired={equipmentKindsSetup}
           busy={loading}
           runAction={runAction}
+        />
+      )}
+      {activeTab === 'companyJobs' && (
+        <CompanyJobsTab
+          notify={(m, err) => {
+            if (err) {
+              setError(m)
+              return
+            }
+            showSuccess(m)
+          }}
         />
       )}
       {activeTab === 'users' && (

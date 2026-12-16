@@ -95,7 +95,7 @@ export const TRAINING_TAB_ORDER = [
   'expiry'
 ] as const satisfies readonly TrainingTab[]
 
-export const SETTINGS_TAB_ORDER = ['administrations', 'models', 'stations', 'colors', 'helperLists', 'equipment', 'users'] as const
+export const SETTINGS_TAB_ORDER = ['companyJobs', 'administrations', 'models', 'stations', 'colors', 'helperLists', 'equipment', 'users'] as const
 
 export type SettingsTab = (typeof SETTINGS_TAB_ORDER)[number]
 
@@ -134,6 +134,6 @@ export type WarehousesFeedingPlanSubTab = 'ipl' | 'trips'
 
 export type WarehousesEquipmentSubTab = 'racks' | 'carts'
 
-export type QualityTab = 'followUp' | 'record' | 'study'
+export type QualityTab = 'home' | 'followUp' | 'record' | 'study'
 
 export type AppPage = ProductionPage | EngineeringPage | 'profile'

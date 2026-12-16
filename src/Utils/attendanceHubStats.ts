@@ -27,6 +27,8 @@ export type AttendanceRoleCount = { role: JobRole; count: number }
 type AttendanceHubInput = {
   loading: boolean
   efficiency: number | null
+  efficiencyLabel?: string
+  efficiencyHint?: string
   presentTodayCount: number
   workforceCount: number
   currentWorkforceCount: number
@@ -89,8 +91,9 @@ export function buildAttendanceHubStats(t: Translate, data: AttendanceHubInput) 
       ]
     },
     {
-      label: t('home.attendanceEfficiency'),
-      value: loading ? '…' : efficiency == null ? '—' : `${efficiency}%`
+      label: data.efficiencyLabel ?? t('home.attendanceEfficiency'),
+      value: loading ? '…' : efficiency == null ? '—' : `${efficiency}%`,
+      hint: loading || efficiency == null ? undefined : data.efficiencyHint
     },
     { label: t('attendance.status.vacation'), value: count(statusCounts.vacation) },
     { label: t('attendance.status.sick'), value: count(statusCounts.sick) },

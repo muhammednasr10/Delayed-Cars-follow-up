@@ -1,8 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Check,
-  ChevronDown,
-  ChevronUp,
   Copy,
   Eye,
   EyeOff,
@@ -48,6 +46,11 @@ type Props = {
   selectedUserId: string
   onSelectRole: (id: string) => void
   onSelectUser: (id: string) => void
+  administrations?: { id: string; name: string }[]
+  selectedAdministrationId?: string
+  onSelectAdministration?: (id: string) => void
+  administrationScopeSaved?: boolean
+  administrationForUser?: (user: UserAccountDetail) => string | null
   effectivePerms: Map<string, boolean>
   overrideKeys?: Set<string>
   onSetPermission: (permissionId: string, allowed: boolean) => Promise<void>
@@ -77,7 +80,10 @@ function SwitchBtn({
     <button
       type="button"
       disabled={disabled || busy}
-      onClick={onClick}
+      onClick={event => {
+        event.stopPropagation()
+        onClick()
+      }}
       className={`inline-flex min-h-[2.5rem] items-center gap-2 rounded-xl border px-3 py-2 text-xs font-black transition disabled:opacity-50 ${
         allowed
           ? isOverride
@@ -121,195 +127,271 @@ function permState(
   }
 }
 
-function UnifiedPermissionNode({
+function scopeCounts(node: PermissionPageTreeNode, effectivePerms: Map<string, boolean>) {
+  let pagesOn = 0
+  let pagesTotal = 0
+  let actionsOn = 0
+  let actionsTotal = 0
+
+  function walk(current: PermissionPageTreeNode) {
+    const page = current.item.pagePerm
+    if (page) {
+      pagesTotal += 1
+      if (effectivePerms.get(permissionKey(page.module_key, page.permission_key))) pagesOn += 1
+    }
+    const actions = [
+      current.item.primaryActions.create,
+      current.item.primaryActions.update,
+      current.item.primaryActions.delete,
+      ...current.item.otherActions
+    ].filter((perm): perm is SystemPermission => Boolean(perm))
+    for (const action of actions) {
+      actionsTotal += 1
+      if (effectivePerms.get(permissionKey(action.module_key, action.permission_key))) actionsOn += 1
+    }
+    for (const child of current.children) walk(child)
+  }
+
+  walk(node)
+  return { pagesOn, pagesTotal, actionsOn, actionsTotal }
+}
+
+function tabIsVisible(node: PermissionPageTreeNode, effectivePerms: Map<string, boolean>): boolean {
+  const page = node.item.pagePerm
+  if (page && effectivePerms.get(permissionKey(page.module_key, page.permission_key))) return true
+  return node.children.some(child => tabIsVisible(child, effectivePerms))
+}
+
+function collectPagePerms(node: PermissionPageTreeNode): SystemPermission[] {
+  const found: SystemPermission[] = []
+  function walk(current: PermissionPageTreeNode) {
+    if (current.item.pagePerm) found.push(current.item.pagePerm)
+    for (const child of current.children) walk(child)
+  }
+  walk(node)
+  return found
+}
+
+function countedTabs(node: PermissionPageTreeNode): PermissionPageTreeNode[] {
+  const rest = node.children.filter(child => child.item.labelKey !== 'nav.home')
+  if (rest.length > 0 && rest.length !== node.children.length) return rest
+  return node.children
+}
+
+function PermissionDetailCard({
   node,
-  depth,
-  expandedIds,
-  onToggleExpand,
+  showParent,
   effectivePerms,
   overrideKeys,
   disabled,
   busyId,
   t,
-  onToggle
+  onToggle,
+  onOpen,
+  onOpenActions
 }: {
   node: PermissionPageTreeNode
-  depth: number
-  expandedIds: Set<string>
-  onToggleExpand: (id: string) => void
+  showParent: boolean
   effectivePerms: Map<string, boolean>
   overrideKeys?: Set<string>
   disabled: boolean
   busyId: string | null
   t: (key: string, vars?: Record<string, string | number>) => string
-  onToggle: (perm: SystemPermission) => void
+  onToggle: (perm: SystemPermission) => void | Promise<void>
+  onOpen?: (id: string) => void
+  onOpenActions?: (id: string) => void
 }) {
   const { item, children } = node
-  const page = permState(item.pagePerm, effectivePerms, overrideKeys)
-  const hasActions = itemHasActions(item)
-  const hasChildren = children.length > 0
-  const canExpand = hasActions || hasChildren
-  const expanded = expandedIds.has(item.id)
-  const isChild = depth > 0
+  const counts = scopeCounts(node, effectivePerms)
+  const tabs = countedTabs(node)
+  const tabsOn = tabs.filter(child => tabIsVisible(child, effectivePerms)).length
+  const canOpen = children.length > 0 && Boolean(onOpen)
+  const visibilityPerms = item.pagePerm ? [item.pagePerm] : collectPagePerms(node)
+  const visibilityOn =
+    visibilityPerms.length > 0 &&
+    visibilityPerms.every(perm => effectivePerms.get(permissionKey(perm.module_key, perm.permission_key)))
+  const visibilityOverride = visibilityPerms.some(perm =>
+    overrideKeys?.has(permissionKey(perm.module_key, perm.permission_key))
+  )
 
-  const primary = (['create', 'update', 'delete'] as const)
-    .map(action => {
-      const st = permState(item.primaryActions[action], effectivePerms, overrideKeys)
-      return st ? { action, ...st } : null
-    })
-    .filter(Boolean) as {
-    action: PrimaryControlAction
-    perm: SystemPermission
-    allowed: boolean
-    isOverride: boolean
-  }[]
-
-  const other = item.otherActions.map(p => permState(p, effectivePerms, overrideKeys)).filter(Boolean) as {
-    perm: SystemPermission
-    allowed: boolean
-    isOverride: boolean
-  }[]
+  async function toggleVisibility() {
+    const next = !visibilityOn
+    for (const perm of visibilityPerms) {
+      const current = effectivePerms.get(permissionKey(perm.module_key, perm.permission_key)) ?? false
+      if (current !== next) await onToggle(perm)
+    }
+  }
 
   return (
-    <div className={isChild ? 'ms-3 border-s border-slate-700/70 ps-3 sm:ms-5' : ''}>
-      <article
-        className={`overflow-hidden rounded-2xl border ${
-          isChild ? 'border-slate-700/60 bg-slate-950/40' : 'border-slate-700/80 bg-slate-900/50'
-        }`}
-      >
-        <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-start sm:justify-between sm:p-4">
-          <div className="flex min-w-0 items-start gap-2">
-            {canExpand ? (
+    <article
+      onClick={() => {
+        if (canOpen) onOpen?.(item.id)
+      }}
+      className={`flex h-full flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-900/50 ${
+        canOpen ? 'cursor-pointer hover:border-violet-400/50' : ''
+      }`}
+    >
+      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          {showParent && item.parentLabelKey && (
+            <p className="text-[10px] font-bold text-slate-500">{t(item.parentLabelKey)}</p>
+          )}
+          <p className="text-base font-black text-white">{t(item.labelKey)}</p>
+          {item.descKey && <p className="mt-1 text-xs leading-5 text-slate-400">{t(item.descKey)}</p>}
+          <div className="mt-2 flex flex-wrap gap-2">
+            {tabs.length > 0 && (
+              <span className="rounded-lg border border-violet-500/30 bg-violet-500/10 px-2 py-1 text-[11px] font-bold text-violet-100">
+                {t('permissions.control.tabsShare', { on: tabsOn, total: tabs.length })}
+              </span>
+            )}
+            {counts.actionsTotal > 0 && (
               <button
                 type="button"
-                onClick={() => onToggleExpand(item.id)}
-                className="mt-0.5 rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
-                aria-expanded={expanded}
-                title={expanded ? t('permissions.control.collapseBranch') : t('permissions.control.expandBranch')}
+                onClick={event => {
+                  event.stopPropagation()
+                  onOpenActions?.(item.id)
+                }}
+                className="rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2 py-1 text-[11px] font-bold text-cyan-100 hover:bg-cyan-500/20"
               >
-                {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                {t('permissions.control.actionsShare', { on: counts.actionsOn, total: counts.actionsTotal })}
               </button>
-            ) : (
-              <span className="mt-0.5 w-6 shrink-0" />
             )}
-            <div className="min-w-0">
-              {!isChild && item.parentLabelKey && (
-                <p className="text-[10px] font-bold text-slate-500">{t(item.parentLabelKey)}</p>
-              )}
-              <p className={`font-black text-white ${isChild ? 'text-sm' : 'text-base'}`}>{t(item.labelKey)}</p>
-              {item.descKey && <p className="mt-0.5 text-xs text-slate-500">{t(item.descKey)}</p>}
-              <div className="mt-1 flex flex-wrap gap-2 text-[10px] font-bold">
-                {hasChildren && (
-                  <span className="text-violet-300/90">
-                    {t('permissions.control.branchCount', { n: String(children.length) })}
-                  </span>
-                )}
-                {hasActions && (
-                  <span className="text-cyan-300/90">
-                    {t('permissions.control.actionsInside', {
-                      n: String(primary.length + other.length)
-                    })}
-                  </span>
-                )}
-              </div>
-            </div>
           </div>
-
-          {page && (
-            <SwitchBtn
-              label={page.allowed ? t('permissions.control.pageVisible') : t('permissions.control.pageHidden')}
-              icon={page.allowed ? Eye : EyeOff}
-              allowed={page.allowed}
-              isOverride={page.isOverride}
-              disabled={disabled}
-              busy={busyId === page.perm.id}
-              onClick={() => onToggle(page.perm)}
-            />
-          )}
         </div>
+        {visibilityPerms.length > 0 && (
+          <SwitchBtn
+            label={visibilityOn ? t('permissions.control.pageVisible') : t('permissions.control.pageHidden')}
+            icon={visibilityOn ? Eye : EyeOff}
+            allowed={visibilityOn}
+            isOverride={visibilityOverride}
+            disabled={disabled}
+            busy={visibilityPerms.some(perm => perm.id === busyId)}
+            onClick={() => void toggleVisibility()}
+          />
+        )}
+      </div>
 
-        {canExpand && expanded && (
-          <div className="space-y-4 border-t border-slate-800 px-3 py-4 sm:px-4">
-            {hasActions && (
-              <div className="space-y-3">
-                <p className="text-[11px] font-black uppercase tracking-wide text-cyan-300/90">
-                  {t('permissions.control.sectionActionsHere')}
-                </p>
-                {primary.length > 0 && (
-                  <div>
-                    <p className="mb-2 text-[10px] font-bold text-slate-500">
-                      {t('permissions.control.sectionButtons')}
-                    </p>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                      {primary.map(entry => {
-                        const meta = PRIMARY_META[entry.action]
-                        return (
-                          <SwitchBtn
-                            key={entry.perm.id}
-                            label={t(meta.labelKey)}
-                            icon={meta.icon}
-                            allowed={entry.allowed}
-                            isOverride={entry.isOverride}
-                            disabled={disabled}
-                            busy={busyId === entry.perm.id}
-                            onClick={() => onToggle(entry.perm)}
-                          />
-                        )
-                      })}
-                    </div>
-                  </div>
-                )}
-                {other.length > 0 && (
-                  <div>
-                    <p className="mb-2 text-[10px] font-bold text-slate-500">{t('permissions.control.sectionOther')}</p>
-                    <div className="flex flex-wrap gap-2">
-                      {other.map(entry => (
-                        <SwitchBtn
-                          key={entry.perm.id}
-                          label={formatPermissionLabel(
-                            entry.perm.module_key,
-                            controlActionName(entry.perm.permission_key),
-                            t
-                          )}
-                          allowed={entry.allowed}
-                          isOverride={entry.isOverride}
-                          disabled={disabled}
-                          busy={busyId === entry.perm.id}
-                          onClick={() => onToggle(entry.perm)}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )}
+    </article>
+  )
+}
+
+function findPermissionNode(nodes: PermissionPageTreeNode[], id: string): PermissionPageTreeNode | null {
+  for (const node of nodes) {
+    if (node.item.id === id) return node
+    const nested = findPermissionNode(node.children, id)
+    if (nested) return nested
+  }
+  return null
+}
+
+function actionNodes(node: PermissionPageTreeNode): PermissionPageTreeNode[] {
+  const list: PermissionPageTreeNode[] = []
+  function walk(current: PermissionPageTreeNode) {
+    if (itemHasActions(current.item)) list.push(current)
+    for (const child of current.children) walk(child)
+  }
+  walk(node)
+  return list
+}
+
+function PermissionActionsCard({
+  node,
+  effectivePerms,
+  overrideKeys,
+  disabled,
+  busyId,
+  t,
+  onToggle,
+  onBack
+}: {
+  node: PermissionPageTreeNode
+  effectivePerms: Map<string, boolean>
+  overrideKeys?: Set<string>
+  disabled: boolean
+  busyId: string | null
+  t: (key: string, vars?: Record<string, string | number>) => string
+  onToggle: (perm: SystemPermission) => void | Promise<void>
+  onBack: () => void
+}) {
+  const groups = actionNodes(node)
+
+  return (
+    <article className="space-y-4 rounded-2xl border border-cyan-500/30 bg-slate-900/50 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="text-base font-black text-white">
+            {t('permissions.control.actionsCardTitle', { name: t(node.item.labelKey) })}
+          </p>
+          <p className="text-xs text-slate-400">{t('permissions.control.sectionActionsHere')}</p>
+        </div>
+        <button
+          type="button"
+          onClick={onBack}
+          className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-700"
+        >
+          {t('permissions.control.backLevel')}
+        </button>
+      </div>
+      {groups.map(group => {
+        const primary = (['create', 'update', 'delete'] as const)
+          .map(action => {
+            const st = permState(group.item.primaryActions[action], effectivePerms, overrideKeys)
+            return st ? { action, ...st } : null
+          })
+          .filter(Boolean) as {
+          action: PrimaryControlAction
+          perm: SystemPermission
+          allowed: boolean
+          isOverride: boolean
+        }[]
+        const other = group.item.otherActions
+          .map(perm => permState(perm, effectivePerms, overrideKeys))
+          .filter(Boolean) as {
+          perm: SystemPermission
+          allowed: boolean
+          isOverride: boolean
+        }[]
+        return (
+          <section key={group.item.id} className="space-y-3 rounded-xl border border-slate-800 p-3">
+            {groups.length > 1 && <p className="text-sm font-black text-white">{t(group.item.labelKey)}</p>}
+            {primary.length > 0 && (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                {primary.map(entry => {
+                  const meta = PRIMARY_META[entry.action]
+                  return (
+                    <SwitchBtn
+                      key={entry.perm.id}
+                      label={t(meta.labelKey)}
+                      icon={meta.icon}
+                      allowed={entry.allowed}
+                      isOverride={entry.isOverride}
+                      disabled={disabled}
+                      busy={busyId === entry.perm.id}
+                      onClick={() => onToggle(entry.perm)}
+                    />
+                  )
+                })}
               </div>
             )}
-
-            {hasChildren && (
-              <div className="space-y-2">
-                <p className="text-[11px] font-black uppercase tracking-wide text-violet-300/90">
-                  {t('permissions.control.sectionTabs')}
-                </p>
-                {children.map(child => (
-                  <UnifiedPermissionNode
-                    key={child.item.id}
-                    node={child}
-                    depth={depth + 1}
-                    expandedIds={expandedIds}
-                    onToggleExpand={onToggleExpand}
-                    effectivePerms={effectivePerms}
-                    overrideKeys={overrideKeys}
+            {other.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {other.map(entry => (
+                  <SwitchBtn
+                    key={entry.perm.id}
+                    label={formatPermissionLabel(entry.perm.module_key, controlActionName(entry.perm.permission_key), t)}
+                    allowed={entry.allowed}
+                    isOverride={entry.isOverride}
                     disabled={disabled}
-                    busyId={busyId}
-                    t={t}
-                    onToggle={onToggle}
+                    busy={busyId === entry.perm.id}
+                    onClick={() => onToggle(entry.perm)}
                   />
                 ))}
               </div>
             )}
-          </div>
-        )}
-      </article>
-    </div>
+          </section>
+        )
+      })}
+    </article>
   )
 }
 
@@ -322,6 +404,11 @@ export function PermissionsItemsPanel({
   selectedUserId,
   onSelectRole,
   onSelectUser,
+  administrations = [],
+  selectedAdministrationId = '',
+  onSelectAdministration,
+  administrationScopeSaved = false,
+  administrationForUser,
   effectivePerms,
   overrideKeys,
   onSetPermission,
@@ -334,7 +421,8 @@ export function PermissionsItemsPanel({
   const [itemSearch, setItemSearch] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
   const [viewMode, setViewMode] = useState<'edit' | 'preview'>('edit')
-  const [expandedPageIds, setExpandedPageIds] = useState<Set<string>>(new Set())
+  const [pagePath, setPagePath] = useState<string[]>([])
+  const [actionsNodeId, setActionsNodeId] = useState<string | null>(null)
   const [copySourceId, setCopySourceId] = useState('')
   const [copyConfirmOpen, setCopyConfirmOpen] = useState(false)
   const [copyBusy, setCopyBusy] = useState(false)
@@ -344,7 +432,10 @@ export function PermissionsItemsPanel({
   const isUserMode = mode === 'user'
   const selectedRole = roles.find(r => r.id === selectedRoleId)
   const selectedUser = users.find(u => u.id === selectedUserId)
-  const targetReady = isUserMode ? Boolean(selectedUserId) : Boolean(selectedRoleId)
+  const selectedAdministration = administrations.find(unit => unit.id === selectedAdministrationId)
+  const targetReady = isUserMode
+    ? Boolean(selectedUserId)
+    : Boolean(selectedRoleId && selectedAdministrationId)
   const disabled = !targetReady
 
   const copySources = useMemo(() => {
@@ -409,28 +500,17 @@ export function PermissionsItemsPanel({
     return tree.map(filterNode).filter((n): n is PermissionPageTreeNode => n != null)
   }, [permissions, itemSearch, t])
 
-  function togglePageExpand(id: string) {
-    setExpandedPageIds(prev => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-  }
-
-  function collectExpandableIds(nodes: PermissionPageTreeNode[]): string[] {
-    return nodes.flatMap(n => {
-      const canExpand = itemHasActions(n.item) || n.children.length > 0
-      const nested = collectExpandableIds(n.children)
-      return canExpand ? [n.item.id, ...nested] : nested
-    })
-  }
-
-  useEffect(() => {
-    if (itemSearch.trim()) {
-      setExpandedPageIds(new Set(collectExpandableIds(pageTree)))
+  const pageView = useMemo(() => {
+    let level = pageTree
+    const trail: PermissionPageTreeNode[] = []
+    for (const id of pagePath) {
+      const found = level.find(node => node.item.id === id)
+      if (!found) break
+      trail.push(found)
+      level = found.children
     }
-  }, [itemSearch, pageTree])
+    return { trail, cards: level }
+  }, [pageTree, pagePath])
 
   async function togglePerm(perm: SystemPermission) {
     const key = permissionKey(perm.module_key, perm.permission_key)
@@ -456,11 +536,13 @@ export function PermissionsItemsPanel({
           selectedUserId,
           permissions,
           source?.system_role_id ?? null,
-          selectedUser?.system_role_id ?? null
+          selectedUser?.system_role_id ?? null,
+          source ? administrationForUser?.(source) : null,
+          selectedUser ? administrationForUser?.(selectedUser) : null
         )
         onNotify?.(t('permissions.copy.userDone', { n: String(n) }))
       } else {
-        const n = await copyRolePermissions(copySourceId, selectedRoleId, permissions)
+        const n = await copyRolePermissions(copySourceId, selectedRoleId, permissions, selectedAdministrationId)
         onNotify?.(t('permissions.copy.roleDone', { n: String(n) }))
       }
       setCopyConfirmOpen(false)
@@ -540,19 +622,36 @@ export function PermissionsItemsPanel({
               </label>
             </>
           ) : (
-            <label className="block space-y-1.5 sm:col-span-1">
-              <span className="text-xs font-bold text-slate-400">{t('permissions.matrix.selectRole')}</span>
-              <select className={inputCls()} value={selectedRoleId} onChange={e => onSelectRole(e.target.value)}>
-                {roles
-                  .filter(r => r.is_active)
-                  .map(r => (
-                    <option key={r.id} value={r.id}>
-                      {r.role_name_ar}
-                      {r.role_code ? ` (${r.role_code})` : ''}
+            <>
+              <label className="block space-y-1.5">
+                <span className="text-xs font-bold text-slate-400">{t('permissions.matrix.selectRole')}</span>
+                <select className={inputCls()} value={selectedRoleId} onChange={e => onSelectRole(e.target.value)}>
+                  {roles
+                    .filter(r => r.is_active)
+                    .map(r => (
+                      <option key={r.id} value={r.id}>
+                        {r.role_name_ar}
+                        {r.role_code ? ` (${r.role_code})` : ''}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label className="block space-y-1.5">
+                <span className="text-xs font-bold text-slate-400">{t('permissions.matrix.selectAdministration')}</span>
+                <select
+                  className={inputCls()}
+                  value={selectedAdministrationId}
+                  onChange={e => onSelectAdministration?.(e.target.value)}
+                >
+                  <option value="">—</option>
+                  {administrations.map(unit => (
+                    <option key={unit.id} value={unit.id}>
+                      {unit.name}
                     </option>
                   ))}
-              </select>
-            </label>
+                </select>
+              </label>
+            </>
           )}
           <label className="block space-y-1.5">
             <span className="text-xs font-bold text-slate-400">{t('permissions.control.searchItems')}</span>
@@ -569,11 +668,24 @@ export function PermissionsItemsPanel({
           </label>
         </div>
 
-        {!isUserMode && selectedRole && (
+        {!isUserMode && selectedRole && !selectedAdministration && (
+          <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+            {t('permissions.matrix.pickAdministration')}
+          </p>
+        )}
+
+        {!isUserMode && selectedRole && selectedAdministration && (
           <div className="rounded-xl border border-violet-500/30 bg-violet-500/5 px-4 py-3">
-            <p className="font-bold text-white">{selectedRole.role_name_ar}</p>
-            <p className="font-mono text-xs text-slate-500" dir="ltr">
-              {selectedRole.role_code}
+            <p className="font-bold text-white">
+              {selectedRole.role_name_ar} — {selectedAdministration.name}
+            </p>
+            <p className="mt-1 text-xs text-slate-400">
+              {administrationScopeSaved
+                ? t('permissions.matrix.scopeSaved', {
+                    role: selectedRole.role_name_ar,
+                    admin: selectedAdministration.name
+                  })
+                : t('permissions.matrix.scopeInherited')}
             </p>
           </div>
         )}
@@ -705,48 +817,67 @@ export function PermissionsItemsPanel({
         <section className="space-y-3">
           <div className="flex flex-wrap items-end justify-between gap-2 px-1">
             <div>
-              <h4 className="text-sm font-black text-violet-200">{t('permissions.control.unifiedHeading')}</h4>
-              <p className="text-xs text-slate-500">{t('permissions.control.unifiedHint')}</p>
+              <h4 className="text-sm font-black text-violet-200">
+                {pageView.trail.length > 0
+                  ? t(pageView.trail[pageView.trail.length - 1].item.labelKey)
+                  : t('permissions.control.unifiedHeading')}
+              </h4>
+              <p className="text-xs text-slate-500">
+                {pageView.trail.length > 0
+                  ? pageView.trail
+                      .map(node => t(node.item.labelKey))
+                      .join(' / ')
+                  : t('permissions.control.unifiedHint')}
+              </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            {pageView.trail.length > 0 && !actionsNodeId && (
               <button
                 type="button"
-                onClick={() => setExpandedPageIds(new Set(collectExpandableIds(pageTree)))}
-                className="rounded-lg bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-slate-300 hover:bg-slate-700"
+                onClick={() => setPagePath(pageView.trail.slice(0, -1).map(node => node.item.id))}
+                className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-700"
               >
-                {t('permissions.matrix.expandAll')}
+                {t('permissions.control.backLevel')}
               </button>
-              <button
-                type="button"
-                onClick={() => setExpandedPageIds(new Set())}
-                className="rounded-lg bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-slate-300 hover:bg-slate-700"
-              >
-                {t('permissions.matrix.collapseAll')}
-              </button>
-            </div>
+            )}
           </div>
-          <div className="space-y-3">
-            {pageTree.map(node => (
-              <UnifiedPermissionNode
+          {actionsNodeId && findPermissionNode(pageTree, actionsNodeId) ? (
+            <PermissionActionsCard
+              node={findPermissionNode(pageTree, actionsNodeId)!}
+              effectivePerms={effectivePerms}
+              overrideKeys={overrideKeys}
+              disabled={disabled}
+              busyId={busyId}
+              t={t}
+              onToggle={perm => void togglePerm(perm)}
+              onBack={() => setActionsNodeId(null)}
+            />
+          ) : (
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+            {pageView.cards.map(node => (
+              <PermissionDetailCard
                 key={node.item.id}
                 node={node}
-                depth={0}
-                expandedIds={expandedPageIds}
-                onToggleExpand={togglePageExpand}
+                showParent={pageView.trail.length === 0}
                 effectivePerms={effectivePerms}
                 overrideKeys={overrideKeys}
                 disabled={disabled}
                 busyId={busyId}
                 t={t}
                 onToggle={perm => void togglePerm(perm)}
+                onOpen={id => {
+                  setActionsNodeId(null)
+                  setPagePath([...pageView.trail.map(entry => entry.item.id), id])
+                }}
+                onOpenActions={setActionsNodeId}
               />
             ))}
-            {pageTree.length === 0 && (
-              <p className="rounded-xl border border-slate-800 bg-slate-900/40 p-6 text-center text-slate-500">
+            {pageView.cards.length === 0 && (
+              <p className="rounded-xl border border-slate-800 bg-slate-900/40 p-6 text-center text-slate-500 xl:col-span-2">
                 {t('common.noResults')}
               </p>
             )}
           </div>
+          )}
         </section>
       )}
 

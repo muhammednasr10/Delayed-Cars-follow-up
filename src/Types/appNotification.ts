@@ -22,7 +22,9 @@ export const APP_NOTIFICATION_EVENT_TYPES = [
   'stop_deleted',
   'scratch_added',
   'scratch_edited',
-  'scratch_deleted'
+  'scratch_deleted',
+  'quality_follow_up_rejected',
+  'quality_follow_up_late'
 ] as const
 
 export type AppNotificationEventType = (typeof APP_NOTIFICATION_EVENT_TYPES)[number]

@@ -93,6 +93,18 @@ export function fishboneHasActions(diagram: QualityNoteFishbone): boolean {
   return FISHBONE_CATEGORIES.some(key => diagram.causes[key].some(item => item.action.trim()))
 }
 
+/** أسباب D4 كنص واحد لعمود الجدول. */
+export function fishboneCauseSummary(diagram: QualityNoteFishbone): string {
+  const lines: string[] = []
+  for (const key of FISHBONE_CATEGORIES) {
+    for (const item of diagram.causes[key]) {
+      const text = item.text.trim()
+      if (text) lines.push(text)
+    }
+  }
+  return lines.join('، ')
+}
+
 /** نص D5: كل سبب جذري وإجراءه في سطر. */
 export function fishboneCorrectiveText(diagram: QualityNoteFishbone): string {
   const lines: string[] = []

@@ -1,7 +1,7 @@
 import { EMPTY_QUALITY_NOTE_8D, type QualityNote8D, type QualityNoteStatus, type QualityNoteStudyPatch } from '../Types/qualityNote'
 import { type QualityFollowUpRow } from './qualityFollowUpSheet'
 import { formatFollowUpDay } from './qualityFollowUpInspected'
-import { parseQualityNoteFishbone, qualityNoteFishboneHasCauses } from './qualityNoteFishbone'
+import { fishboneCauseSummary, parseQualityNoteFishbone, qualityNoteFishboneHasCauses } from './qualityNoteFishbone'
 
 const STORAGE_KEY = 'afa-quality-follow-up-actions-v1'
 const CASES_KEY = 'afa-quality-follow-up-cases-v1'
@@ -132,7 +132,10 @@ export function followUpStudyChanges(
   todayIso: string
 ): Partial<QualityFollowUpRow> {
   const plainCause = patch.study8d?.d4RootCause.trim() ?? ''
-  const rootCause = plainCause.startsWith('{') || plainCause.startsWith('[') ? '' : plainCause
+  const rootCause =
+    plainCause.startsWith('{') || plainCause.startsWith('[')
+      ? fishboneCauseSummary(parseQualityNoteFishbone(plainCause))
+      : plainCause
   const action = patch.followUpAction
   if (action) {
     const start = formatFollowUpDay(action.date)
@@ -143,7 +146,13 @@ export function followUpStudyChanges(
       actionCount: action.kind === 'new' ? '' : String(round),
       ...(rootCause ? { rootCause } : {})
     }
-    if (row.actionStart.trim() && row.actionStart.trim() !== start) next.previousAction = row.actionStart.trim()
+    if (row.actionStart.trim() && row.actionStart.trim() !== start) {
+      next.previousAction = row.actionStart.trim()
+      next.actionHistory = [
+        ...(row.actionHistory ?? []),
+        { round: row.actionCount.trim() || '1', date: row.actionStart.trim() }
+      ]
+    }
     return next
   }
   return {

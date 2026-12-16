@@ -19,9 +19,20 @@ export function trimQualityNote8D(value: QualityNote8D): QualityNote8D {
   return next
 }
 
+function stepFilled(value: QualityNote8D, key: keyof QualityNote8D): boolean {
+  if (key === 'd4RootCause') return qualityNoteFishboneHasCauses(parseQualityNoteFishbone(value[key]))
+  return value[key].trim().length > 0
+}
+
 export function qualityNote8dFilledCount(value: QualityNote8D): number {
-  return KEYS.filter(key => {
-    if (key === 'd4RootCause') return qualityNoteFishboneHasCauses(parseQualityNoteFishbone(value[key]))
-    return value[key].trim().length > 0
-  }).length
+  return KEYS.filter(key => stepFilled(value, key)).length
+}
+
+/** آخر خطوة 8D فيها محتوى، مثل D4. */
+export function qualityNote8dStep(value: QualityNote8D): string | null {
+  let step: string | null = null
+  KEYS.forEach((key, index) => {
+    if (stepFilled(value, key)) step = `D${index + 1}`
+  })
+  return step
 }

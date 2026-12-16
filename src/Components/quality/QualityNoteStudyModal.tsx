@@ -6,6 +6,7 @@ import { Field, inputCls } from '../FormField'
 import { formatStationReferenceCode } from '../../Utils/stationHierarchy'
 import { qualityNote8dFilledCount } from '../../Utils/qualityNote8d'
 import {
+  fishboneCauseSummary,
   fishboneCorrectiveText,
   fishboneHasActions,
   parseQualityNoteFishbone,
@@ -21,7 +22,8 @@ import {
   type QualityNoteStudyPatch
 } from '../../Types/qualityNote'
 import { QUALITY_NOTE_8D_STEPS, QUALITY_NOTE_STUDY_STATUSES } from './qualityNoteConstants'
-import { QualityNoteFishboneDiagram } from './QualityNoteFishboneDiagram'
+import { printQualityStudy } from '../../Utils/qualityStudyPrint'
+import { QualityNote8dFields } from './QualityNote8dFields'
 
 type FollowUpChoice = 'under_study' | 'closed' | 'new_action' | 'action_round'
 
@@ -111,6 +113,25 @@ export function QualityNoteStudyModal({ open, note, onClose, onSave, saving, fol
           <div className="flex gap-2">
             <button
               type="button"
+              onClick={() =>
+                printQualityStudy({
+                  title: current.description,
+                  lines: QUALITY_NOTE_8D_STEPS.map(step => {
+                    const raw = study8d[step.key]
+                    const text =
+                      step.key === 'd4RootCause' && (raw.startsWith('{') || raw.startsWith('['))
+                        ? fishboneCauseSummary(parseQualityNoteFishbone(raw))
+                        : raw
+                    return { code: step.code, label: t(`qualityNotes.study8d.${step.key}`), text }
+                  })
+                })
+              }
+              className="rounded-xl bg-slate-800 px-4 py-2 text-sm font-bold text-slate-200 hover:bg-slate-700"
+            >
+              {t('qualityNotes.printStudy')}
+            </button>
+            <button
+              type="button"
               onClick={onClose}
               className="rounded-xl bg-slate-800 px-4 py-2 text-sm font-bold text-slate-200 hover:bg-slate-700"
             >
@@ -180,40 +201,13 @@ export function QualityNoteStudyModal({ open, note, onClose, onSave, saving, fol
           )}
         </Field>
 
-        <div className="space-y-3">
-          <h4 className="text-sm font-black text-cyan-200">{t('qualityNotes.study8dStepsTitle')}</h4>
-          {QUALITY_NOTE_8D_STEPS.map(step => {
-            if (step.key === 'd5Corrective') return null
-            const paired = step.key === 'd4RootCause'
-            return (
-            <Field
-              key={step.key}
-              label={paired ? `D4 / D5 — ${t('qualityNotes.study8d.d4RootCause')}` : `${step.code} — ${t(`qualityNotes.study8d.${step.key}`)}`}
-            >
-              {paired ? (
-                <>
-                  <QualityNoteFishboneDiagram value={fishbone} problem={problemHead} onChange={applyFishbone} />
-                  {!fishboneHasActions(fishbone) && study8d.d5Corrective.trim() && (
-                    <textarea
-                      className={`${inputCls()} mt-2 min-h-[4.5rem] resize-y`}
-                      value={study8d.d5Corrective}
-                      onChange={e => setStep('d5Corrective', e.target.value)}
-                      placeholder={t('qualityNotes.study8dPh.d5Corrective')}
-                    />
-                  )}
-                </>
-              ) : (
-                <textarea
-                  className={`${inputCls()} min-h-[4.5rem] resize-y`}
-                  value={study8d[step.key]}
-                  onChange={e => setStep(step.key, e.target.value)}
-                  placeholder={t(`qualityNotes.study8dPh.${step.key}`)}
-                />
-              )}
-            </Field>
-            )
-          })}
-        </div>
+        <QualityNote8dFields
+          study8d={study8d}
+          fishbone={fishbone}
+          problemHead={problemHead}
+          onFishbone={applyFishbone}
+          onStep={setStep}
+        />
 
         <Field label={t('qualityNotes.cols.studyNotes')}>
           <textarea

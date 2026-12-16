@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ListTodo, Microscope } from 'lucide-react'
 import { useLang } from '../../i18n/LanguageContext'
 import { QualityNoteAssignMission } from './QualityNoteAssignMission'
@@ -7,7 +7,9 @@ import { QualityStatPill } from './QualityStatPill'
 import { QUALITY_NOTE_CELL } from './qualityNoteConstants'
 import { mpLookupLabel } from '../../Utils/mpLookupLabel'
 import { formatStationReferenceCode } from '../../Utils/stationHierarchy'
-import { qualityNote8dFilledCount } from '../../Utils/qualityNote8d'
+import { qualityNote8dFilledCount, qualityNote8dStep } from '../../Utils/qualityNote8d'
+import { listOpenQualityNoteMissions } from '../../services/missionService'
+import { QualityStudyMissions } from './QualityStudyMissions'
 import type { QualityNoteRecord, QualityNoteStudyPatch } from '../../Types/qualityNote'
 import type { MpLookupOption } from '../../Types/mpLookup'
 import type { Employee } from '../../Types/employee'
@@ -33,8 +35,7 @@ export function QualityNotesStudyTab({
   linkedMissions,
   assignBusy,
   onStudy,
-  onAssignMission,
-  onOpenMissions
+  onAssignMission
 }: Props) {
   const { t, lang } = useLang()
   const [selected, setSelected] = useState<QualityNoteRecord | null>(null)
@@ -42,8 +43,18 @@ export function QualityNotesStudyTab({
   const [saving, setSaving] = useState(false)
   const [missionNote, setMissionNote] = useState<QualityNoteRecord | null>(null)
   const [linkedPanelOpen, setLinkedPanelOpen] = useState(false)
+  const [listFilter, setListFilter] = useState<'all' | 'under_study' | 'closed'>('all')
+  const [missions, setMissions] = useState<ShortageMissionLink[]>([])
+  const missionsRef = useRef<HTMLDivElement>(null)
 
-  const queue = useMemo(() => items.filter(row => row.status === 'under_study'), [items])
+  const studied = useMemo(
+    () => items.filter(row => row.status === 'under_study' || row.status === 'closed'),
+    [items]
+  )
+  const queue = useMemo(() => {
+    if (listFilter === 'all') return studied
+    return studied.filter(row => row.status === listFilter)
+  }, [listFilter, studied])
 
   const missionsByNoteId = useMemo(() => {
     const map = new Map<string, ShortageMissionLink[]>()
@@ -57,17 +68,34 @@ export function QualityNotesStudyTab({
     return map
   }, [linkedMissions])
 
+  const openQueue = useMemo(() => studied.filter(row => row.status === 'under_study'), [studied])
+
   const stats = useMemo(() => {
     let critical = 0
     let recurring = 0
     let with8d = 0
-    for (const row of queue) {
+    for (const row of openQueue) {
       if (row.severity === 'critical') critical++
       else recurring++
       if (qualityNote8dFilledCount(row.study8d) > 0) with8d++
     }
-    return { total: queue.length, critical, recurring, with8d }
-  }, [queue])
+    return { total: openQueue.length, critical, recurring, with8d }
+  }, [openQueue])
+
+  useEffect(() => {
+    const ids = studied.map(row => row.id)
+    if (ids.length === 0) {
+      setMissions([])
+      return
+    }
+    void listOpenQualityNoteMissions(ids)
+      .then(setMissions)
+      .catch(() => setMissions([]))
+  }, [studied])
+
+  function showMissions() {
+    missionsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   async function handleStudy(id: string, patch: QualityNoteStudyPatch) {
     setSaving(true)
@@ -109,8 +137,22 @@ export function QualityNotesStudyTab({
       </div>
 
       <div className="card-industrial overflow-hidden">
-        <div className="border-b border-slate-800 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 p-4">
           <h4 className="text-sm font-black text-slate-200">{t('qualityNotes.studyListTitle')}</h4>
+          <div className="flex flex-wrap gap-2">
+            {(['all', 'under_study', 'closed'] as const).map(key => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setListFilter(key)}
+                className={`rounded-lg px-2.5 py-1 text-xs font-bold ${
+                  listFilter === key ? 'bg-cyan-500 text-slate-950' : 'bg-slate-800 text-slate-300'
+                }`}
+              >
+                {t(key === 'all' ? 'qualityNotes.studyShowAll' : key === 'closed' ? 'qualityNotes.studyShowClosed' : 'qualityNotes.studyShowOpen')}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-center text-sm">
@@ -123,25 +165,28 @@ export function QualityNotesStudyTab({
                 <th className={`${QUALITY_NOTE_CELL} font-black text-slate-400`}>{t('qualityNotes.cols.station')}</th>
                 <th className={`${QUALITY_NOTE_CELL} font-black text-slate-400`}>{t('qualityNotes.cols.severity')}</th>
                 <th className={`${QUALITY_NOTE_CELL} font-black text-slate-400`}>{t('qualityNotes.cols.eightD')}</th>
+                <th className={`${QUALITY_NOTE_CELL} font-black text-slate-400`}>{t('qualityNotes.studyStep')}</th>
+                <th className={`${QUALITY_NOTE_CELL} font-black text-slate-400`}>{t('qualityNotes.cols.status')}</th>
                 <th className={`${QUALITY_NOTE_CELL} font-black text-slate-400`}>{t('common.actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-slate-500">
+                  <td colSpan={8} className="px-4 py-12 text-slate-500">
                     {t('common.loading')}
                   </td>
                 </tr>
               ) : queue.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-slate-500">
+                  <td colSpan={8} className="px-4 py-12 text-slate-500">
                     {t('qualityNotes.studyQueueEmpty')}
                   </td>
                 </tr>
               ) : (
                 queue.map(row => {
                   const filled = qualityNote8dFilledCount(row.study8d)
+                  const step = qualityNote8dStep(row.study8d)
                   const linkedCount = missionsByNoteId.get(row.id)?.length ?? 0
                   return (
                     <tr key={row.id} className="bg-slate-900/30 hover:bg-slate-800/40">
@@ -161,6 +206,8 @@ export function QualityNotesStudyTab({
                         {t(`qualityNotes.severity.${row.severity}`)}
                       </td>
                       <td className={`${QUALITY_NOTE_CELL} font-black text-cyan-200`}>{filled}/8</td>
+                      <td className={`${QUALITY_NOTE_CELL} font-black text-violet-200`}>{step ?? '—'}</td>
+                      <td className={`${QUALITY_NOTE_CELL} text-slate-300`}>{t(`qualityNotes.status.${row.status}`)}</td>
                       <td className={QUALITY_NOTE_CELL}>
                         <div className="flex flex-wrap items-center justify-center gap-1.5">
                           <button
@@ -228,13 +275,15 @@ export function QualityNotesStudyTab({
           setMissionNote(null)
         }}
         onAssignAnother={() => setLinkedPanelOpen(false)}
-        onOpenMissions={onOpenMissions}
+        onOpenMissions={showMissions}
         onAssign={async (note, input) => {
           await onAssignMission(note, input)
           setMissionNote(null)
           setLinkedPanelOpen(false)
         }}
       />
+
+      <QualityStudyMissions missions={missions} notes={items} listRef={missionsRef} />
     </div>
   )
 }

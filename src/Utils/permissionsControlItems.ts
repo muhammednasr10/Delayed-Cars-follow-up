@@ -97,28 +97,131 @@ export function buildPermissionControlItems(allPermissions: SystemPermission[]):
   return items
 }
 
-/** شجرة الصفحات + الإجراءات — للعرض القابل للطي */
+function shellItem(node: MatrixTreeNode, parentLabelKey?: string): PermissionControlItem {
+  return {
+    id: node.id,
+    labelKey: node.labelKey,
+    descKey: node.descKey,
+    parentLabelKey,
+    parentId: null,
+    pagePerm: null,
+    primaryActions: {},
+    otherActions: []
+  }
+}
+
+/** شجرة الصلاحيات من أعلى طبقة: الأقسام ثم الصفحات ثم التبويبات */
 export function buildPagePermissionTree(allPermissions: SystemPermission[]): PermissionPageTreeNode[] {
-  const items = buildPermissionControlItems(allPermissions).filter(controlItemHasAnyPermission)
-  const byParent = new Map<string | null, PermissionControlItem[]>()
-
-  for (const item of items) {
-    const key = item.parentId ?? null
-    const parentExists = key != null && items.some(i => i.id === key)
-    const groupKey = parentExists ? key : null
-    const list = byParent.get(groupKey) ?? []
-    list.push(item)
-    byParent.set(groupKey, list)
+  function toNode(node: MatrixTreeNode, parentLabelKey?: string): PermissionPageTreeNode | null {
+    const item = buildItem(node, allPermissions, parentLabelKey)
+    const children = (node.children ?? [])
+      .map(child => toNode(child, node.labelKey))
+      .filter((child): child is PermissionPageTreeNode => child != null)
+    if (!item && children.length === 0) return null
+    return { item: item ?? shellItem(node, parentLabelKey), children }
   }
 
-  function childrenOf(parentId: string | null): PermissionPageTreeNode[] {
-    return (byParent.get(parentId) ?? []).map(item => ({
-      item,
-      children: childrenOf(item.id)
-    }))
-  }
+  return PERMISSIONS_MATRIX_TREE.map(root => toNode(root))
+    .filter((node): node is PermissionPageTreeNode => node != null)
+    .map(withProductionAreas)
+}
 
-  return childrenOf(null)
+function areaCard(
+  id: string,
+  labelKey: string,
+  children: PermissionPageTreeNode[],
+  pageNode?: PermissionPageTreeNode
+): PermissionPageTreeNode {
+  return {
+    item: pageNode
+      ? { ...pageNode.item, id, labelKey, parentLabelKey: 'permissions.matrix.depts.production' }
+      : {
+          id,
+          labelKey,
+          parentLabelKey: 'permissions.matrix.depts.production',
+          parentId: 'dept_production',
+          pagePerm: null,
+          primaryActions: {},
+          otherActions: []
+        },
+    children: pageNode ? pageNode.children : children
+  }
+}
+
+function cloneTree(node: PermissionPageTreeNode, idPrefix: string): PermissionPageTreeNode {
+  return {
+    item: { ...node.item, id: `${idPrefix}${node.item.id}` },
+    children: node.children.map(child => cloneTree(child, idPrefix))
+  }
+}
+
+/** فتح الإنتاج يعرض الرئيسية ثم مناطق الخط: البودي والدهان والتجميع وباقي الوحدات. */
+function withProductionAreas(root: PermissionPageTreeNode): PermissionPageTreeNode {
+  if (root.item.id !== 'dept_production') return root
+  const byId = new Map(root.children.map(child => [child.item.id, child]))
+  const home = byId.get('prod_home')
+  if (!home) return root
+
+  const dashboard = home.children.filter(child => child.item.id.startsWith('home_'))
+  const parked = home.children.filter(child => !child.item.id.startsWith('home_'))
+  const parkedById = new Map(parked.map(child => [child.item.id, child]))
+  const homeCard: PermissionPageTreeNode = { ...home, children: dashboard }
+
+  const pick = (id: string) => byId.get(id)
+  const assemblyPages = [
+    pick('prod_missing'),
+    pick('prod_vehicles'),
+    pick('prod_training'),
+    pick('prod_damaged'),
+    pick('prod_scratches'),
+    pick('prod_equipment'),
+    parkedById.get('prod_worker_profile'),
+    parkedById.get('prod_missions'),
+    parkedById.get('prod_requests'),
+    parkedById.get('prod_feedback'),
+    parkedById.get('prod_settings')
+  ].filter((node): node is PermissionPageTreeNode => Boolean(node))
+
+  const clone = (id: string, prefix: string) => {
+    const node = pick(id) ?? parkedById.get(id)
+    return node ? cloneTree(node, prefix) : null
+  }
+  const thinHome = (prefix: string): PermissionPageTreeNode => ({
+    item: { ...home.item, id: `${prefix}prod_home` },
+    children: []
+  })
+  const pages = (prefix: string, ...ids: string[]) =>
+    [thinHome(prefix), ...ids.map(id => clone(id, prefix)).filter((node): node is PermissionPageTreeNode => Boolean(node))]
+
+  const body = areaCard('area_body', 'departments.productionArea.body', pages('body_', 'prod_training', 'prod_vehicles'))
+  const paint = areaCard(
+    'area_paint',
+    'departments.productionArea.paint',
+    pages('paint_', 'prod_training', 'prod_missing', 'prod_vehicles')
+  )
+  const assembly = areaCard('area_assembly', 'departments.productionArea.assembly', [
+    thinHome('assembly_'),
+    ...assemblyPages
+  ])
+  const externalRepair = areaCard(
+    'area_external_repair',
+    'departments.productionArea.externalRepair',
+    pages('repair_', 'prod_missing', 'prod_vehicles', 'prod_training', 'prod_scratches', 'prod_equipment')
+  )
+  const dm = areaCard(
+    'area_dm',
+    'departments.productionArea.dm',
+    pages('dm_', 'prod_training', 'prod_damaged', 'prod_equipment')
+  )
+  const internalQuality = parkedById.get('prod_internal_quality')
+  const quality = internalQuality
+    ? areaCard('area_internal_quality', 'departments.productionArea.internalQuality', [], internalQuality)
+    : areaCard('area_internal_quality', 'departments.productionArea.internalQuality', [])
+
+  return {
+    ...root,
+    children: [homeCard, body, paint, assembly, externalRepair, dm, quality]
+  }
 }
 
 export function itemHasActions(item: PermissionControlItem): boolean {

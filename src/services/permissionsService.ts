@@ -42,14 +42,11 @@ export async function getSystemPermissions(): Promise<SystemPermission[]> {
   return (data ?? []) as SystemPermission[]
 }
 
-export async function getRolePermissions(roleId: string): Promise<Map<string, boolean>> {
-  const { data, error } = await client()
-    .from('role_permissions')
-    .select('allowed, system_permissions(module_key, permission_key)')
-    .eq('role_id', roleId)
-  if (error) throw new Error(error.message)
+function permissionMapFromRows(
+  rows: { allowed: boolean; system_permissions: unknown }[] | null
+): Map<string, boolean> {
   const m = new Map<string, boolean>()
-  for (const row of data ?? []) {
+  for (const row of rows ?? []) {
     const raw = row.system_permissions as
       { module_key: string; permission_key: string } | { module_key: string; permission_key: string }[] | null
     const sp = Array.isArray(raw) ? raw[0] : raw
@@ -57,6 +54,58 @@ export async function getRolePermissions(roleId: string): Promise<Map<string, bo
     m.set(permissionKey(sp.module_key, sp.permission_key), Boolean(row.allowed))
   }
   return m
+}
+
+function scopeSetupError(message: string): Error {
+  if (
+    message.includes('role_administration_permissions') ||
+    message.includes('set_role_administration_permission')
+  ) {
+    return new Error('ROLE_ADMIN_SCOPE_MISSING')
+  }
+  return new Error(message)
+}
+
+export async function getRolePermissions(roleId: string): Promise<Map<string, boolean>> {
+  const { data, error } = await client()
+    .from('role_permissions')
+    .select('allowed, system_permissions(module_key, permission_key)')
+    .eq('role_id', roleId)
+  if (error) throw new Error(error.message)
+  return permissionMapFromRows(data as { allowed: boolean; system_permissions: unknown }[] | null)
+}
+
+/** صلاحيات الدور داخل إدارة. لو مفيش تخصيص محفوظ نرجّع صلاحيات الدور. */
+export async function getRoleAdministrationPermissions(
+  roleId: string,
+  administrationId: string
+): Promise<{ scoped: boolean; perms: Map<string, boolean> }> {
+  const { data, error } = await client()
+    .from('role_administration_permissions')
+    .select('allowed, system_permissions(module_key, permission_key)')
+    .eq('role_id', roleId)
+    .eq('administration_id', administrationId)
+  if (error) throw scopeSetupError(error.message)
+  const rows = (data ?? []) as { allowed: boolean; system_permissions: unknown }[]
+  if (rows.length === 0) {
+    return { scoped: false, perms: await getRolePermissions(roleId) }
+  }
+  return { scoped: true, perms: permissionMapFromRows(rows) }
+}
+
+export async function setRoleAdministrationPermission(
+  roleId: string,
+  administrationId: string,
+  permissionId: string,
+  allowed: boolean
+): Promise<void> {
+  const { error } = await client().rpc('set_role_administration_permission', {
+    p_role_id: roleId,
+    p_administration_id: administrationId,
+    p_permission_id: permissionId,
+    p_allowed: allowed
+  })
+  if (error) throw scopeSetupError(error.message)
 }
 
 export async function setRolePermission(roleId: string, permissionId: string, allowed: boolean): Promise<void> {
@@ -98,10 +147,16 @@ export type UserPermissionState = {
 export async function getUserEffectivePermissions(
   allPermissions: SystemPermission[],
   userId: string,
-  systemRoleId: string | null
+  systemRoleId: string | null,
+  administrationId?: string | null
 ): Promise<UserPermissionState> {
   const { getUserOverrides } = await import('./userAccountsService')
-  const roleBase = systemRoleId ? await getRolePermissions(systemRoleId) : new Map<string, boolean>()
+  const roleBase =
+    systemRoleId && administrationId
+      ? (await getRoleAdministrationPermissions(systemRoleId, administrationId)).perms
+      : systemRoleId
+        ? await getRolePermissions(systemRoleId)
+        : new Map<string, boolean>()
   const overrideRows = await getUserOverrides(userId)
 
   const overrideByPermId = new Map<string, boolean>()
@@ -144,6 +199,46 @@ export async function upsertSystemRole(roleId: string | null, input: SystemRoleI
   return data as string
 }
 
+const ROLE_ORDER_KEY = 'afa-system-roles-order'
+
+export function readRoleOrder(): string[] {
+  try {
+    const raw = localStorage.getItem(ROLE_ORDER_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+export function applyRoleOrder(roles: SystemRole[]): SystemRole[] {
+  const hasDbOrder = roles.some(role => (role.sort_order ?? 0) > 0)
+  const saved = hasDbOrder
+    ? [...roles].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)).map(role => role.id)
+    : readRoleOrder()
+  if (hasDbOrder) localStorage.setItem(ROLE_ORDER_KEY, JSON.stringify(saved))
+  const rank = new Map(saved.map((id, index) => [id, index]))
+  return [...roles].sort((a, b) => {
+    const left = rank.get(a.id)
+    const right = rank.get(b.id)
+    if (left == null && right == null) return a.role_name_ar.localeCompare(b.role_name_ar, 'ar')
+    if (left == null) return 1
+    if (right == null) return -1
+    return left - right
+  })
+}
+
+export async function saveSystemRolesOrder(ids: string[]): Promise<void> {
+  localStorage.setItem(ROLE_ORDER_KEY, JSON.stringify(ids))
+  const { error } = await client().rpc('set_system_roles_order', { p_ids: ids })
+  if (!error) return
+  const missing =
+    error.message.includes('set_system_roles_order') ||
+    error.message.includes('sort_order') ||
+    error.message.includes('Could not find the function')
+  if (!missing) throw new Error(error.message)
+}
+
 export async function deleteSystemRole(roleId: string): Promise<void> {
   const { error } = await client().rpc('delete_system_role', { p_role_id: roleId })
   if (error) throw new Error(error.message)
@@ -171,15 +266,22 @@ export async function clearUserPermissionOverrides(userId: string): Promise<numb
 export async function copyRolePermissions(
   sourceRoleId: string,
   targetRoleId: string,
-  allPermissions: SystemPermission[]
+  allPermissions: SystemPermission[],
+  administrationId?: string
 ): Promise<number> {
   if (sourceRoleId === targetRoleId) throw new Error('SAME_SOURCE')
-  const source = await getRolePermissions(sourceRoleId)
+  const source = administrationId
+    ? (await getRoleAdministrationPermissions(sourceRoleId, administrationId)).perms
+    : await getRolePermissions(sourceRoleId)
   let n = 0
   for (const p of allPermissions) {
     const key = permissionKey(p.module_key, p.permission_key)
     const allowed = source.get(key) ?? false
-    await setRolePermission(targetRoleId, p.id, allowed)
+    if (administrationId) {
+      await setRoleAdministrationPermission(targetRoleId, administrationId, p.id, allowed)
+    } else {
+      await setRolePermission(targetRoleId, p.id, allowed)
+    }
     n++
   }
   return n
@@ -194,12 +296,23 @@ export async function copyUserPermissions(
   targetUserId: string,
   allPermissions: SystemPermission[],
   sourceRoleId: string | null,
-  targetRoleId: string | null
+  targetRoleId: string | null,
+  sourceAdministrationId?: string | null,
+  targetAdministrationId?: string | null
 ): Promise<number> {
   if (sourceUserId === targetUserId) throw new Error('SAME_SOURCE')
   const { getUserOverrides, removeUserPermissionOverride } = await import('./userAccountsService')
-  const source = await getUserEffectivePermissions(allPermissions, sourceUserId, sourceRoleId)
-  const targetRoleBase = targetRoleId ? await getRolePermissions(targetRoleId) : new Map<string, boolean>()
+  const source = await getUserEffectivePermissions(
+    allPermissions,
+    sourceUserId,
+    sourceRoleId,
+    sourceAdministrationId
+  )
+  const targetRoleBase = targetRoleId
+    ? targetAdministrationId
+      ? (await getRoleAdministrationPermissions(targetRoleId, targetAdministrationId)).perms
+      : await getRolePermissions(targetRoleId)
+    : new Map<string, boolean>()
 
   const existing = await getUserOverrides(targetUserId)
   for (const row of existing) {

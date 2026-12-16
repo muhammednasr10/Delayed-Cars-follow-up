@@ -1,7 +1,7 @@
 import { loadQualityFollowUpRows, type QualityFollowUpRow } from './qualityFollowUpSheet'
 
 /** Sheet columns the factory fills in. Formula columns stay untouched. */
-const WRITABLE_HEADERS: [keyof QualityFollowUpRow, string][] = [
+const WRITABLE_HEADERS = [
   ['model', 'model'],
   ['problem', 'problem / defect'],
   ['rootCause', 'root cause'],
@@ -13,7 +13,7 @@ const WRITABLE_HEADERS: [keyof QualityFollowUpRow, string][] = [
   ['actionCount', 'action count (manual)'],
   ['previousAction', 'previous action date'],
   ['statusOverride', 'status override (optional)']
-]
+] as const satisfies ReadonlyArray<readonly [Exclude<keyof QualityFollowUpRow, 'actionHistory'>, string]>
 
 export type FollowUpSyncRequest = {
   action: 'update' | 'delete'

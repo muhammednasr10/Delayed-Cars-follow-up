@@ -5,6 +5,8 @@ import { PermissionsItemsPanel } from './PermissionsItemsPanel'
 
 type MatrixMode = 'role' | 'user' | 'control'
 
+type AdministrationOption = { id: string; name: string }
+
 type Props = {
   mode: MatrixMode
   onModeChange: (mode: MatrixMode) => void
@@ -15,6 +17,11 @@ type Props = {
   selectedUserId: string
   onSelectRole: (id: string) => void
   onSelectUser: (id: string) => void
+  administrations?: AdministrationOption[]
+  selectedAdministrationId?: string
+  onSelectAdministration?: (id: string) => void
+  administrationScopeSaved?: boolean
+  administrationForUser?: (user: UserAccountDetail) => string | null
   rolePerms: Map<string, boolean>
   overrideKeys?: Set<string>
   roleBasePerms?: Map<string, boolean>
@@ -35,6 +42,11 @@ export function PermissionsMatrixTab({
   selectedUserId,
   onSelectRole,
   onSelectUser,
+  administrations = [],
+  selectedAdministrationId = '',
+  onSelectAdministration,
+  administrationScopeSaved = false,
+  administrationForUser,
   rolePerms,
   overrideKeys,
   onSetPermission,
@@ -82,6 +94,11 @@ export function PermissionsMatrixTab({
         selectedUserId={selectedUserId}
         onSelectRole={onSelectRole}
         onSelectUser={onSelectUser}
+        administrations={administrations}
+        selectedAdministrationId={selectedAdministrationId}
+        onSelectAdministration={onSelectAdministration}
+        administrationScopeSaved={administrationScopeSaved}
+        administrationForUser={administrationForUser}
         effectivePerms={rolePerms}
         overrideKeys={panelMode === 'user' ? overrideKeys : undefined}
         onSetPermission={onSetPermission}

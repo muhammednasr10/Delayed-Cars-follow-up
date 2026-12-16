@@ -29,6 +29,16 @@ export function navigateNotificationDestination(
     })
     return
   }
+  if (destination.kind === 'quality') {
+    navigate({
+      department: 'quality',
+      qualityTab: 'followUp',
+      showProfile: false,
+      showGlobalHome: false,
+      closeSidebar: true
+    })
+    return
+  }
   if (destination.kind === 'scratches') {
     navigate({
       department: 'production',

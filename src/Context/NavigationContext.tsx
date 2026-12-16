@@ -161,7 +161,7 @@ const initialState: NavState = {
   warehousesFeedingSubTab: 'plan',
   warehousesFeedingPlanSubTab: 'ipl',
   warehousesEquipmentSubTab: 'racks',
-  qualityTab: 'followUp',
+  qualityTab: 'home',
   hrTab: 'current',
   workerProfileTab: 'data',
   externalRepairSectionId: null,
@@ -323,7 +323,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
         ...(changed && department === 'engineering' ? { engineeringPage: 'home' as const } : {}),
         ...(changed && department === 'planning' ? { planningTab: 'plan' as const, planScope: 'monthly' as const } : {}),
         ...(changed && department === 'warehouses' ? { warehousesTab: 'home' as const } : {}),
-        ...(changed && department === 'quality' ? { qualityTab: 'followUp' as const } : {}),
+        ...(changed && department === 'quality' ? { qualityTab: 'home' as const } : {}),
         ...(changed && department === 'hr' ? { hrTab: 'current' as const } : {}),
         sidebarOpen: keepSidebarOpen ? prev.sidebarOpen : false
       }

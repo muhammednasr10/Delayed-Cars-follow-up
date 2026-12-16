@@ -1,14 +1,34 @@
+import { useEffect } from 'react'
 import { SetupRequired } from '../../Components/SetupRequired'
 import { QualityFollowUpTab } from '../../Components/quality/QualityFollowUpTab'
+import { QualityHome } from '../../Components/quality/QualityHome'
 import { QualityNotesRecordTab } from '../../Components/quality/QualityNotesRecordTab'
 import { QualityNotesStudyTab } from '../../Components/quality/QualityNotesStudyTab'
 import { useQualityNotesPage } from '../../hooks/useQualityNotesPage'
+import { useCanViewPage } from '../../hooks/useCanViewPage'
 import { useNavigation } from '../../Context/NavigationContext'
+import type { QualityTab } from '../../Types/navigation'
+
+const QUALITY_TABS: QualityTab[] = ['followUp', 'record', 'study']
 
 export function QualityPage() {
   const { qualityTab: tab, navigate } = useNavigation()
+  const { canViewTab, canViewPage, loading: accessLoading } = useCanViewPage()
   const page = useQualityNotesPage()
+  const canSeeQuality =
+    accessLoading ||
+    canViewPage('quality_notes') ||
+    QUALITY_TABS.some(key => canViewTab('quality_notes', key))
+  const tabAllowed = (key: QualityTab) => (key === 'home' ? canSeeQuality : accessLoading || canViewTab('quality_notes', key))
 
+  useEffect(() => {
+    if (accessLoading || tab === 'home' || canViewTab('quality_notes', tab)) return
+    const next = QUALITY_TABS.find(key => canViewTab('quality_notes', key))
+    if (next) navigate({ qualityTab: next })
+  }, [accessLoading, canViewTab, navigate, tab])
+
+  if (!tabAllowed(tab)) return null
+  if (tab === 'home') return <QualityHome />
   if (tab === 'followUp') return <QualityFollowUpTab />
   if (page.setupRequired) return <SetupRequired detail={page.error} />
 
@@ -47,15 +67,6 @@ export function QualityPage() {
           assignBusy={page.assignBusy}
           onStudy={page.handleStudy}
           onAssignMission={page.handleAssignMission}
-          onOpenMissions={() =>
-            navigate({
-              department: 'production',
-              productionArea: 'assembly',
-              productionPage: 'missions',
-              showGlobalHome: false,
-              showProfile: false
-            })
-          }
         />
       )}
     </section>

@@ -32,6 +32,22 @@ export function buildFactoryOrgTree(units: FactoryOrgUnit[]): FactoryOrgUnitNode
   return build(null)
 }
 
+export function administrationOf(
+  unitId: string | null | undefined,
+  units: FactoryOrgUnit[]
+): FactoryOrgUnit | null {
+  if (!unitId) return null
+  const byId = new Map(units.map(unit => [unit.id, unit]))
+  const seen = new Set<string>()
+  let current = byId.get(unitId)
+  while (current && !seen.has(current.id)) {
+    if (current.unitKind === 'administration') return current
+    seen.add(current.id)
+    current = current.parentId ? byId.get(current.parentId) : undefined
+  }
+  return null
+}
+
 export function factoryOrgUnitKindLabel(kind: FactoryOrgUnitKind, t: (key: string) => string): string {
   return t(`settings.administrations.kinds.${kind}`)
 }

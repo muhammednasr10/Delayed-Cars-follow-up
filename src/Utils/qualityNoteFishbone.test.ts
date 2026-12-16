@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  fishboneCauseSummary,
   fishboneCorrectiveText,
   fishboneHasActions,
   parseQualityNoteFishbone,
@@ -32,6 +33,7 @@ describe('qualityNoteFishbone', () => {
     parsed.causes.man[0]!.action = 'إعادة تدريب'
     expect(fishboneHasActions(parsed)).toBe(true)
     expect(fishboneCorrectiveText(parsed)).toBe('تدريب ناقص: إعادة تدريب')
+    expect(fishboneCauseSummary(parsed)).toBe('تدريب ناقص')
   })
 
   it('keeps legacy free-text on the method bone', () => {

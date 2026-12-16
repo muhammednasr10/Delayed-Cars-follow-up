@@ -390,13 +390,18 @@ export function HubStatCard({ card }: Props) {
                       ))}
                     </div>
                   ) : (
-                    <p
-                      className={`mt-1 font-black tabular-nums leading-none tracking-tight ${theme.statValue} ${
-                        compactStats ? 'text-xl sm:text-2xl' : 'text-3xl'
-                      }`}
-                    >
-                      {stat.value}
-                    </p>
+                    <>
+                      <p
+                        className={`mt-1 font-black tabular-nums leading-none tracking-tight ${theme.statValue} ${
+                          compactStats ? 'text-xl sm:text-2xl' : 'text-3xl'
+                        }`}
+                      >
+                        {stat.value}
+                      </p>
+                      {stat.hint ? (
+                        <p className={`mt-1 text-[10px] font-bold leading-tight ${theme.statLabel}`}>{stat.hint}</p>
+                      ) : null}
+                    </>
                   )}
                 </div>
               ))}

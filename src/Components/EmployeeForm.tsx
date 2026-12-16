@@ -9,6 +9,7 @@ import { ASSIGNMENT_STATUSES, type AssignmentStatus, type Employee, type Employe
 import type { FactoryOrgUnit } from '../Types/factoryOrg'
 import { isEmployeeCodeTaken } from '../Utils/employeeCode'
 import { orgPathFromLeaf, orgPathLeaf } from '../Utils/employeeOrgPicker'
+import { getAllSystemRoles } from '../services/permissionsService'
 
 export type EmployeeFormSubmitResult =
   { ok: true } | { ok: false; fieldErrors?: Partial<Record<'employeeCode', string>> }
@@ -71,6 +72,7 @@ export function EmployeeForm({ open, editing, employees, orgUnits, defaultOrgPat
   const { t } = useLang()
   const [form, setForm] = useState<FormState>(emptyState)
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [jobTitleNames, setJobTitleNames] = useState<Partial<Record<JobRole, string>>>({})
 
   const unitsById = useMemo(() => new Map(orgUnits.map(u => [u.id, u])), [orgUnits])
 
@@ -88,6 +90,21 @@ export function EmployeeForm({ open, editing, employees, orgUnits, defaultOrgPat
     }
     setErrors({})
   }, [open, editing, orgUnits, defaultOrgPath])
+
+  useEffect(() => {
+    if (!open) return
+    void getAllSystemRoles()
+      .then(rows => {
+        const names: Partial<Record<JobRole, string>> = {}
+        for (const row of rows) {
+          if (!(JOB_ROLES as string[]).includes(row.role_code)) continue
+          const name = row.role_name_ar.trim()
+          if (name) names[row.role_code as JobRole] = name
+        }
+        setJobTitleNames(names)
+      })
+      .catch(() => setJobTitleNames({}))
+  }, [open])
 
   function set(key: keyof Omit<FormState, 'orgPath'>, value: string | boolean) {
     setForm(prev => ({ ...prev, [key]: value }))
@@ -225,7 +242,7 @@ export function EmployeeForm({ open, editing, employees, orgUnits, defaultOrgPat
               <option value="">—</option>
               {JOB_ROLES.map(r => (
                 <option key={r} value={r}>
-                  {t(`jobRole.${r}`)}
+                  {jobTitleNames[r] || t(`jobRole.${r}`)}
                 </option>
               ))}
             </select>
@@ -298,7 +315,7 @@ export function EmployeeForm({ open, editing, employees, orgUnits, defaultOrgPat
                           onChange={() => toggleManager(m.id)}
                         />
                         <span>
-                          {m.fullName} — {t(`jobRole.${m.jobRole}`)}
+                          {m.fullName} — {jobTitleNames[m.jobRole] || t(`jobRole.${m.jobRole}`)}
                         </span>
                       </label>
                     )

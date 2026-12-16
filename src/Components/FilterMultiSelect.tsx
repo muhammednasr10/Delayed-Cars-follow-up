@@ -24,6 +24,7 @@ type Props = {
   clearLabel: string
   /** ضع التشيك بوكس ملاصقًا لبادج العدد بدل بداية الصف. */
   checkboxBesideCount?: boolean
+  searchPlaceholder?: string
 }
 
 function OptionCheck({ checked }: { checked: boolean }) {
@@ -45,9 +46,11 @@ export function FilterMultiSelect({
   allLabel,
   selectedCountLabel,
   clearLabel,
-  checkboxBesideCount = false
+  checkboxBesideCount = false,
+  searchPlaceholder
 }: Props) {
   const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
   const boxRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -59,6 +62,11 @@ export function FilterMultiSelect({
   }, [])
 
   const selectedSet = useMemo(() => new Set(value), [value])
+  const visibleOptions = useMemo(() => {
+    const term = query.trim().toLowerCase()
+    if (!term) return options
+    return options.filter(option => option.label.toLowerCase().includes(term))
+  }, [options, query])
 
   const triggerLabel = useMemo(() => {
     if (value.length === 0) return allLabel
@@ -81,7 +89,10 @@ export function FilterMultiSelect({
     <div className="relative" ref={boxRef}>
       <button
         type="button"
-        onClick={() => setOpen(o => !o)}
+        onClick={() => {
+          setOpen(current => !current)
+          setQuery('')
+        }}
         className={`input-dark flex w-full items-center justify-between gap-2 text-start ${
           value.length > 0 ? 'border-cyan-500/40 text-cyan-100' : ''
         }`}
@@ -115,7 +126,18 @@ export function FilterMultiSelect({
       </button>
 
       {open && (
-        <div className="absolute z-40 mt-1 max-h-56 w-full overflow-auto rounded-xl border border-slate-700 bg-slate-900 py-1 shadow-xl">
+        <div className="absolute z-40 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-slate-700 bg-slate-900 py-1 shadow-xl">
+          {searchPlaceholder && (
+            <div className="sticky top-0 bg-slate-900 px-2 pb-1">
+              <input
+                className="input-dark w-full py-1.5 text-sm"
+                value={query}
+                placeholder={searchPlaceholder}
+                onChange={event => setQuery(event.target.value)}
+                onMouseDown={event => event.stopPropagation()}
+              />
+            </div>
+          )}
           <button
             type="button"
             className={`flex w-full items-center gap-2 px-3 py-2 text-start text-sm hover:bg-slate-800 ${
@@ -131,7 +153,7 @@ export function FilterMultiSelect({
             <span className="min-w-0 flex-1 truncate">{allLabel}</span>
             {checkboxBesideCount && <OptionCheck checked={value.length === 0} />}
           </button>
-          {options.map(opt => {
+          {visibleOptions.map(opt => {
             const checked = selectedSet.has(opt.value)
             return (
               <button
@@ -156,7 +178,7 @@ export function FilterMultiSelect({
               </button>
             )
           })}
-          {options.length === 0 && <p className="px-3 py-2 text-xs text-slate-500">—</p>}
+          {visibleOptions.length === 0 && <p className="px-3 py-2 text-xs text-slate-500">—</p>}
         </div>
       )}
     </div>

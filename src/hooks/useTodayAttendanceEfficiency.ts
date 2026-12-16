@@ -25,6 +25,8 @@ export function useTodayAttendanceEfficiency(refreshKey = 0) {
   const viewerEmployeeId = profile?.employee_id ?? null
   const seesAll = profileIsAdmin(profile) || hasRole('admin', 'production')
   const [efficiency, setEfficiency] = useState<number | null>(null)
+  const [technicianPresent, setTechnicianPresent] = useState(0)
+  const [technicianPlan, setTechnicianPlan] = useState(0)
   const [presentTodayCount, setPresentTodayCount] = useState(0)
   const [workforceCount, setWorkforceCount] = useState(0)
   const [currentWorkforceCount, setCurrentWorkforceCount] = useState(0)
@@ -91,6 +93,8 @@ export function useTodayAttendanceEfficiency(refreshKey = 0) {
         const technicians =
           technicianPlan > 0 ? technicianPlan : assemblyEmployees.filter(employee => employee.jobRole === 'technician').length
         setEfficiency(attendanceEfficiencyPct(technicianPresent, technicians))
+        setTechnicianPresent(technicianPresent)
+        setTechnicianPlan(technicians)
         setPresentTodayCount(present)
         setWorkforceCount(denominator)
         setCurrentWorkforceCount(roles.currentCount)
@@ -102,6 +106,8 @@ export function useTodayAttendanceEfficiency(refreshKey = 0) {
       .catch(() => {
         if (!cancelled) {
           setEfficiency(null)
+          setTechnicianPresent(0)
+          setTechnicianPlan(0)
           setPresentTodayCount(0)
           setWorkforceCount(0)
           setCurrentWorkforceCount(0)
@@ -122,6 +128,8 @@ export function useTodayAttendanceEfficiency(refreshKey = 0) {
 
   return {
     efficiency,
+    technicianPresent,
+    technicianPlan,
     presentTodayCount,
     workforceCount,
     currentWorkforceCount,

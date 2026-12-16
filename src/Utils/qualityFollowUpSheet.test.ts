@@ -1,4 +1,10 @@
-import { parseQualityFollowUpCsv, parseReportStationRejects, qualityFollowUpStatus, reportRejectsPayload } from './qualityFollowUpSheet'
+import {
+  followUpRejectedMeasure,
+  parseQualityFollowUpCsv,
+  parseReportStationRejects,
+  qualityFollowUpStatus,
+  reportRejectsPayload
+} from './qualityFollowUpSheet'
 
 const CSV = `"Case ID
 كود المتابعة","Model
@@ -40,5 +46,14 @@ describe('report station rejects', () => {
       { station: 'QP1 · ST-12', qty: '2' },
       { station: 'QP2 · St-26', qty: '3' }
     ])
+  })
+
+  it('compares the limit to the total or to the highest station', () => {
+    const row = reportRejectsPayload([
+      { station: 'QP1 · ST-12', qty: '2' },
+      { station: 'QP2 · St-26', qty: '6' }
+    ])
+    expect(followUpRejectedMeasure(row, 'total')).toBe(8)
+    expect(followUpRejectedMeasure(row, 'station')).toBe(6)
   })
 })

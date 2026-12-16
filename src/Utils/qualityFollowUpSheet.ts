@@ -24,6 +24,11 @@ export type QualityFollowUpRow = {
   actionCount: string
   previousAction: string
   rejectedQty: string
+  ownerId?: string
+  ownerName?: string
+  vins?: string
+  photoUrl?: string
+  actionHistory?: { round: string; date: string }[]
   lastRecurrence: string
   status: string
   actualClosure: string
@@ -119,6 +124,24 @@ export function reportRejectsPayload(items: ReportStationReject[], legacyQty = '
   }
 }
 
+export type FollowUpRejectedScope = 'total' | 'station'
+
+/** Total mode uses the sum. Station mode uses the highest station count, then the sum if none was entered. */
+export function followUpRejectedMeasure(
+  row: Pick<QualityFollowUpRow, 'reportRejects' | 'reportStations' | 'rejectedQty'>,
+  scope: FollowUpRejectedScope
+): number | null {
+  if (scope === 'station') {
+    const nums = parseReportStationRejects(row)
+      .filter(item => item.qty.trim() !== '')
+      .map(item => Number(item.qty))
+      .filter(value => Number.isFinite(value))
+    if (nums.length > 0) return Math.max(...nums)
+  }
+  const total = Number(reportRejectsPayload(parseReportStationRejects(row), row.rejectedQty).rejectedQty)
+  return Number.isFinite(total) ? total : null
+}
+
 function headerName(cell: string): string {
   return cell.split('\n')[0]?.trim().toLowerCase() ?? ''
 }
@@ -129,10 +152,10 @@ export function parseQualityFollowUpCsv(csv: string): QualityFollowUpRow[] {
   const table = parsed.data.filter(row => row.some(cell => cell.trim() !== ''))
   if (table.length === 0) return []
 
-  const columns = new Map<keyof QualityFollowUpRow, number>()
+  const columns = new Map<Exclude<keyof QualityFollowUpRow, 'actionHistory'>, number>()
   table[0].forEach((cell, index) => {
     const field = HEADER_FIELDS[headerName(cell)]
-    if (field) columns.set(field, index)
+    if (field && field !== 'actionHistory') columns.set(field, index)
   })
 
   const rows: QualityFollowUpRow[] = []

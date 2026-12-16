@@ -33,7 +33,6 @@ import {
   pagePermForQuality,
   canViewAnyWarehousesPage
 } from './config/pageAccess'
-import { SETTINGS_TAB_ORDER } from './Types/navigation'
 import { formatRoleBadge } from './Utils/roleBadge'
 import { PwaInstallPrompt } from './Components/PwaInstallPrompt'
 import { PwaInstallButton } from './Components/PwaInstallButton'
@@ -230,7 +229,7 @@ function Shell() {
                       department: 'production',
                       productionArea: 'assembly',
                       productionPage: 'settings',
-                      settingsTab: SETTINGS_TAB_ORDER[0],
+                      settingsTab: 'administrations',
                       showGlobalHome: false,
                       showProfile: false
                     })

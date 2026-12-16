@@ -6,6 +6,7 @@ export type SystemRole = {
   description: string | null
   is_system: boolean
   is_active: boolean
+  sort_order?: number | null
 }
 
 export type SystemPermission = {

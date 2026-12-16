@@ -6,6 +6,7 @@ import {
   nextFollowUpCaseId
 } from './qualityFollowUpActions'
 import { EMPTY_QUALITY_NOTE_8D } from '../Types/qualityNote'
+import { serializeQualityNoteFishbone } from './qualityNoteFishbone'
 import type { QualityFollowUpRow } from './qualityFollowUpSheet'
 
 const row = (patch: Partial<QualityFollowUpRow>): QualityFollowUpRow => ({
@@ -60,6 +61,27 @@ describe('applyFollowUpActions', () => {
     expect(changes.actionStart).toBe('15 Dec 2026')
     expect(changes.actionCount).toBe('2')
     expect(changes.previousAction).toBe('03 Dec 2026')
+    expect(changes.actionHistory).toEqual([{ round: '1', date: '03 Dec 2026' }])
+  })
+
+  it('writes the fishbone causes into the table root cause', () => {
+    const diagram = serializeQualityNoteFishbone({
+      v: 1,
+      causes: {
+        man: [{ text: 'تدريب ناقص', action: 'إعادة تدريب' }],
+        machine: [],
+        method: [{ text: 'تسلسل خطأ', action: '' }],
+        material: [],
+        measurement: [],
+        environment: []
+      }
+    })
+    const changes = followUpStudyChanges(
+      row({}),
+      { status: 'under_study', study8d: { ...EMPTY_QUALITY_NOTE_8D, d4RootCause: diagram } },
+      '2026-12-15'
+    )
+    expect(changes.rootCause).toBe('تدريب ناقص، تسلسل خطأ')
   })
 })
 

@@ -47,6 +47,7 @@ export type ActivityNotificationTarget =
   | { kind: 'productivity' }
   | { kind: 'stops' }
   | { kind: 'scratches' }
+  | { kind: 'quality' }
 
 export function activityNotificationTarget(item: AppNotificationItem): ActivityNotificationTarget | null {
   const eventType = item.eventType
@@ -57,6 +58,7 @@ export function activityNotificationTarget(item: AppNotificationItem): ActivityN
   if (eventType.startsWith('entry_') || eventType.startsWith('exit_')) return { kind: 'productivity' }
   if (eventType.startsWith('stop_')) return { kind: 'stops' }
   if (eventType.startsWith('scratch_')) return { kind: 'scratches' }
+  if (eventType === 'quality_follow_up_rejected' || eventType === 'quality_follow_up_late') return { kind: 'quality' }
   return null
 }
 
@@ -94,6 +96,10 @@ export function appNotificationLabel(item: AppNotificationItem, t: Translate): s
       return t('notifications.missionAssigned', vars)
     case 'mission_delegated':
       return t('notifications.missionDelegated', vars)
+    case 'quality_follow_up_rejected':
+      return t('notifications.qualityRejected', { title: item.payload.title?.trim() || item.modelName || '—' })
+    case 'quality_follow_up_late':
+      return t('notifications.qualityLate', { title: item.payload.title?.trim() || item.modelName || '—' })
     default:
       return title
   }

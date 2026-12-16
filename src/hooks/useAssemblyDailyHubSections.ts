@@ -60,6 +60,8 @@ export function useAssemblyDailyHubSections(refreshKey = 0) {
   } = useProductionStopMonthCounts(refreshKey)
   const {
     efficiency,
+    technicianPresent,
+    technicianPlan,
     presentTodayCount,
     workforceCount,
     currentWorkforceCount,
@@ -95,6 +97,9 @@ export function useAssemblyDailyHubSections(refreshKey = 0) {
       stats: buildAttendanceHubStats(t, {
         loading: attendanceLoading,
         efficiency,
+        efficiencyLabel: t('home.attendanceTechnicianEfficiency'),
+        efficiencyHint:
+          technicianPlan > 0 ? t('home.attendanceTechnicianShare', { present: technicianPresent, plan: technicianPlan }) : undefined,
         presentTodayCount,
         workforceCount,
         currentWorkforceCount,

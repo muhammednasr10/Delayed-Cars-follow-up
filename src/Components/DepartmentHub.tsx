@@ -13,6 +13,7 @@ export type HubStatPart = {
 export type HubStat = {
   label: string
   value: string | number
+  hint?: string
   parts?: HubStatPart[]
 }
 

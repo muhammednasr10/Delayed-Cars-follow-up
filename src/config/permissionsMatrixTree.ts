@@ -181,6 +181,94 @@ export const PERMISSIONS_MATRIX_TREE: MatrixTreeNode[] = [
             labelKey: 'warehouses.feeding.subTabs.plan',
             descKey: 'permissions.matrix.pageDesc.home_card_feeding_plan',
             pagePerm: 'production_home__feeding_plan'
+          },
+          {
+            id: 'prod_worker_profile',
+            labelKey: 'myProfile.title',
+            descKey: 'permissions.matrix.pageDesc.production_worker_profile',
+            pagePerm: 'production_worker_profile',
+            children: [
+              { id: 'prod_wp_data', labelKey: 'workerProfile.tabs.data', pagePerm: 'production_worker_profile__data' },
+              {
+                id: 'prod_wp_station',
+                labelKey: 'workerProfile.tabs.station',
+                pagePerm: 'production_worker_profile__station'
+              },
+              {
+                id: 'prod_wp_equipment',
+                labelKey: 'workerProfile.tabs.equipment',
+                pagePerm: 'production_worker_profile__equipment'
+              },
+              {
+                id: 'prod_wp_attendance',
+                labelKey: 'workerProfile.tabs.attendance',
+                pagePerm: 'production_worker_profile__attendance'
+              },
+              { id: 'prod_wp_errors', labelKey: 'workerProfile.tabs.errors', pagePerm: 'production_worker_profile__errors' }
+            ]
+          },
+          {
+            id: 'prod_missions',
+            labelKey: 'nav.missions',
+            descKey: 'permissions.matrix.pageDesc.production_missions',
+            pagePerm: 'production_missions',
+            actionModules: [{ moduleKey: 'missions', actions: ['assign', 'view_all'] }]
+          },
+          {
+            id: 'prod_requests',
+            labelKey: 'nav.requests',
+            descKey: 'permissions.matrix.pageDesc.production_requests',
+            pagePerm: 'production_requests'
+          },
+          {
+            id: 'prod_internal_quality',
+            labelKey: 'nav.internalQuality',
+            descKey: 'permissions.matrix.pageDesc.production_internal_quality',
+            pagePerm: 'production_internal_quality'
+          },
+          {
+            id: 'prod_feedback',
+            labelKey: 'nav.feedback',
+            descKey: 'permissions.matrix.pageDesc.production_feedback',
+            pagePerm: 'production_feedback'
+          },
+          {
+            id: 'prod_settings',
+            labelKey: 'nav.settings',
+            descKey: 'permissions.matrix.pageDesc.production_settings',
+            pagePerm: 'production_settings',
+            actionModules: [{ moduleKey: 'settings' }],
+            children: [
+              {
+                id: 'prod_set_admin',
+                labelKey: 'settings.tabs.administrations',
+                pagePerm: 'production_settings__administrations'
+              },
+              { id: 'prod_set_models', labelKey: 'settings.tabs.models', pagePerm: 'production_settings__models' },
+              { id: 'prod_set_stations', labelKey: 'settings.tabs.stations', pagePerm: 'production_settings__stations' },
+              { id: 'prod_set_colors', labelKey: 'settings.tabs.colors', pagePerm: 'production_settings__colors' },
+              {
+                id: 'prod_set_helper_lists',
+                labelKey: 'settings.tabs.helperLists',
+                pagePerm: 'production_settings__helperLists'
+              },
+              {
+                id: 'prod_set_equipment',
+                labelKey: 'settings.tabs.equipment',
+                pagePerm: 'production_settings__equipment'
+              },
+              {
+                id: 'prod_set_company_jobs',
+                labelKey: 'settings.tabs.companyJobs',
+                pagePerm: 'production_settings__companyJobs'
+              },
+              {
+                id: 'prod_set_users',
+                labelKey: 'settings.tabs.users',
+                pagePerm: 'production_settings__users',
+                actionModules: [{ moduleKey: 'users' }]
+              }
+            ]
           }
         ]
       },
@@ -335,49 +423,11 @@ export const PERMISSIONS_MATRIX_TREE: MatrixTreeNode[] = [
         ]
       },
       {
-        id: 'prod_worker_profile',
-        labelKey: 'myProfile.title',
-        descKey: 'permissions.matrix.pageDesc.production_worker_profile',
-        pagePerm: 'production_worker_profile',
-        children: [
-          { id: 'prod_wp_data', labelKey: 'workerProfile.tabs.data', pagePerm: 'production_worker_profile__data' },
-          {
-            id: 'prod_wp_station',
-            labelKey: 'workerProfile.tabs.station',
-            pagePerm: 'production_worker_profile__station'
-          },
-          {
-            id: 'prod_wp_equipment',
-            labelKey: 'workerProfile.tabs.equipment',
-            pagePerm: 'production_worker_profile__equipment'
-          },
-          {
-            id: 'prod_wp_attendance',
-            labelKey: 'workerProfile.tabs.attendance',
-            pagePerm: 'production_worker_profile__attendance'
-          },
-          { id: 'prod_wp_errors', labelKey: 'workerProfile.tabs.errors', pagePerm: 'production_worker_profile__errors' }
-        ]
-      },
-      {
         id: 'prod_damaged',
         labelKey: 'nav.damagedParts',
         descKey: 'permissions.matrix.pageDesc.production_damaged_parts',
         pagePerm: 'production_damaged_parts',
         actionModules: [{ moduleKey: 'production' }]
-      },
-      {
-        id: 'prod_missions',
-        labelKey: 'nav.missions',
-        descKey: 'permissions.matrix.pageDesc.production_missions',
-        pagePerm: 'production_missions',
-        actionModules: [{ moduleKey: 'missions', actions: ['assign', 'view_all'] }]
-      },
-      {
-        id: 'prod_requests',
-        labelKey: 'nav.requests',
-        descKey: 'permissions.matrix.pageDesc.production_requests',
-        pagePerm: 'production_requests'
       },
       {
         id: 'prod_scratches',
@@ -390,51 +440,6 @@ export const PERMISSIONS_MATRIX_TREE: MatrixTreeNode[] = [
         labelKey: 'nav.equipment',
         descKey: 'permissions.matrix.pageDesc.production_equipment',
         pagePerm: 'production_equipment'
-      },
-      {
-        id: 'prod_internal_quality',
-        labelKey: 'nav.internalQuality',
-        descKey: 'permissions.matrix.pageDesc.production_internal_quality',
-        pagePerm: 'production_internal_quality'
-      },
-      {
-        id: 'prod_feedback',
-        labelKey: 'nav.feedback',
-        descKey: 'permissions.matrix.pageDesc.production_feedback',
-        pagePerm: 'production_feedback'
-      },
-      {
-        id: 'prod_settings',
-        labelKey: 'nav.settings',
-        descKey: 'permissions.matrix.pageDesc.production_settings',
-        pagePerm: 'production_settings',
-        actionModules: [{ moduleKey: 'settings' }],
-        children: [
-          {
-            id: 'prod_set_admin',
-            labelKey: 'settings.tabs.administrations',
-            pagePerm: 'production_settings__administrations'
-          },
-          { id: 'prod_set_models', labelKey: 'settings.tabs.models', pagePerm: 'production_settings__models' },
-          { id: 'prod_set_stations', labelKey: 'settings.tabs.stations', pagePerm: 'production_settings__stations' },
-          { id: 'prod_set_colors', labelKey: 'settings.tabs.colors', pagePerm: 'production_settings__colors' },
-          {
-            id: 'prod_set_helper_lists',
-            labelKey: 'settings.tabs.helperLists',
-            pagePerm: 'production_settings__helperLists'
-          },
-          {
-            id: 'prod_set_equipment',
-            labelKey: 'settings.tabs.equipment',
-            pagePerm: 'production_settings__equipment'
-          },
-          {
-            id: 'prod_set_users',
-            labelKey: 'settings.tabs.users',
-            pagePerm: 'production_settings__users',
-            actionModules: [{ moduleKey: 'users' }]
-          }
-        ]
       }
     ]
   },
@@ -594,6 +599,7 @@ export const PERMISSIONS_MATRIX_TREE: MatrixTreeNode[] = [
         pagePerm: 'quality_notes',
         actionModules: [{ moduleKey: 'qc' }],
         children: [
+          { id: 'quality_follow_up', labelKey: 'qualityNotes.tabs.followUp', pagePerm: 'quality_notes__followUp' },
           { id: 'quality_record', labelKey: 'qualityNotes.tabs.record', pagePerm: 'quality_notes__record' },
           { id: 'quality_study', labelKey: 'qualityNotes.tabs.study', pagePerm: 'quality_notes__study' }
         ]
