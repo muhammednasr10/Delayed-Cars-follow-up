@@ -2,12 +2,16 @@ import { useEffect, useMemo, useState } from 'react'
 import { Pencil, Plus } from 'lucide-react'
 import { useLang } from '../../i18n/LanguageContext'
 import { Modal } from '../Modal'
+import { EmployeeAutocomplete } from '../EmployeeAutocomplete'
 import { Field, inputCls } from '../FormField'
-import { parseReportStationRejects, type QualityFollowUpRow, type ReportStationReject } from '../../Utils/qualityFollowUpSheet'
+import type { Employee } from '../../Types/employee'
+import type { VehicleModel } from '../../Types/settings'
+import { FOLLOW_UP_DEFAULT_TARGET, followUpTargetQty, followUpVinSlots, parseReportStationRejects, type QualityFollowUpRow, type ReportStationReject } from '../../Utils/qualityFollowUpSheet'
 import { findFollowUpRepeat } from '../../Utils/qualityFollowUpView'
 import {
   DefectPartSearch,
   DefectTypeSearch,
+  FollowUpVinField,
   ModelSearchSelect,
   PROBLEM_CLASSES,
   ReportStationField,
@@ -20,6 +24,7 @@ export type FollowUpProblemClass = '' | 'appearance' | 'function' | 'safety' | '
 export type FollowUpDraft = {
   model: string
   defectType: string
+  defectDetail: string
   defectPart: string
   problemClass: FollowUpProblemClass
   rootCause: string
@@ -27,7 +32,8 @@ export type FollowUpDraft = {
   stations: string
   assemblyStation: string
   ownerId: string
-  vins: string
+  targetQty: string
+  vins: string[]
   photoUrl: string
   photoFile: File | null
 }
@@ -37,20 +43,23 @@ type Props = {
   mode: 'add' | 'edit'
   caseId: string
   row: QualityFollowUpRow | null
-  models: string[]
+  models: VehicleModel[]
   defectTypes: string[]
   reportStations: string[]
   inspectionStations: string[]
   assemblyStations: string[]
-  employees: { id: string; name: string }[]
+  employees: Employee[]
   existingCases: QualityFollowUpRow[]
   onClose: () => void
   onSave: (draft: FollowUpDraft) => void
+  onAddDefectType: (name: string) => void
+  onRemoveDefectType: (name: string) => void
 }
 
 const EMPTY_DRAFT: FollowUpDraft = {
   model: '',
   defectType: '',
+  defectDetail: '',
   defectPart: '',
   problemClass: '',
   rootCause: '',
@@ -58,7 +67,8 @@ const EMPTY_DRAFT: FollowUpDraft = {
   stations: '',
   assemblyStation: '',
   ownerId: '',
-  vins: '',
+  targetQty: String(FOLLOW_UP_DEFAULT_TARGET),
+  vins: [],
   photoUrl: '',
   photoFile: null
 }
@@ -76,7 +86,9 @@ export function QualityFollowUpEditModal({
   employees,
   existingCases,
   onClose,
-  onSave
+  onSave,
+  onAddDefectType,
+  onRemoveDefectType
 }: Props) {
   const { t } = useLang()
   const [draft, setDraft] = useState<FollowUpDraft>(EMPTY_DRAFT)
@@ -93,6 +105,7 @@ export function QualityFollowUpEditModal({
         ? {
             model: isAllModels(row.model) ? '' : row.model,
             defectType: row.defectType || row.problem,
+            defectDetail: row.defectDetail ?? '',
             defectPart: row.defectPart ?? '',
             problemClass:
               row.problemClass === 'appearance' ||
@@ -106,7 +119,8 @@ export function QualityFollowUpEditModal({
             stations: row.stations,
             assemblyStation: row.assemblyStation ?? '',
             ownerId: row.ownerId ?? '',
-            vins: row.vins ?? '',
+            targetQty: followUpTargetQty(row.targetQty),
+            vins: followUpVinSlots(row),
             photoUrl: row.photoUrl ?? '',
             photoFile: null
           }
@@ -115,19 +129,15 @@ export function QualityFollowUpEditModal({
   }, [open, mode, row])
 
   const title = mode === 'add' ? t('qualityNotes.followUp.addTitle') : t('qualityNotes.followUp.editTitle')
+  const saveMissing = [
+    !draft.defectType.trim() ? t('qualityNotes.followUp.cols.defectType') : '',
+    !draft.defectPart.trim() ? t('qualityNotes.followUp.cols.defectPart') : '',
+    !draft.problemClass ? t('qualityNotes.followUp.cols.problemClass') : ''
+  ].filter(Boolean)
   const repeat = useMemo(
     () => findFollowUpRepeat(existingCases, { caseId, model: draft.model, defectType: draft.defectType, defectPart: draft.defectPart }),
     [caseId, draft.defectPart, draft.defectType, draft.model, existingCases]
   )
-  const ownerChoices = useMemo(() => {
-    const list = employees.map(employee => ({ id: employee.id, name: employee.name }))
-    if (draft.ownerId && !list.some(employee => employee.id === draft.ownerId)) {
-      const current = existingCases.find(item => item.ownerId === draft.ownerId)
-      list.unshift({ id: draft.ownerId, name: current?.ownerName || draft.ownerId })
-    }
-    return list
-  }, [draft.ownerId, employees, existingCases])
-
   return (
     <Modal
       open={open}
@@ -135,15 +145,18 @@ export function QualityFollowUpEditModal({
       subtitle={caseId}
       icon={mode === 'add' ? <Plus className="h-5 w-5" /> : <Pencil className="h-5 w-5" />}
       onClose={onClose}
-      maxWidthClass="max-w-2xl"
+      maxWidthClass="max-w-4xl"
       footer={
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {saveMissing.length > 0 && (
+            <p className="me-auto text-xs font-bold text-amber-200">{t('qualityNotes.followUp.saveNeeds', { fields: saveMissing.join('، ') })}</p>
+          )}
           <button type="button" onClick={onClose} className="rounded-xl bg-slate-800 px-4 py-2 text-sm font-bold text-slate-200">
             {t('common.cancel')}
           </button>
           <button
             type="button"
-            disabled={!draft.defectType.trim() || !draft.defectPart.trim() || !draft.problemClass}
+            disabled={saveMissing.length > 0}
             onClick={() => onSave(draft)}
             className="rounded-xl bg-cyan-500 px-4 py-2 text-sm font-black text-slate-950 disabled:opacity-50"
           >
@@ -156,19 +169,30 @@ export function QualityFollowUpEditModal({
         <Field label={t('qualityNotes.followUp.cols.caseAuto')}>
           <input className={inputCls()} value={caseId} readOnly />
         </Field>
+        <Field label={t('qualityNotes.followUp.cols.target')}>
+          <input
+            type="number"
+            min={1}
+            className={inputCls()}
+            value={draft.targetQty}
+            placeholder={String(FOLLOW_UP_DEFAULT_TARGET)}
+            onChange={event => setDraft(current => ({ ...current, targetQty: event.target.value }))}
+          />
+          <p className="mt-1 text-xs text-slate-400">{t('qualityNotes.followUp.targetOwnHint')}</p>
+        </Field>
         <div className="sm:col-span-2">
           <Field label={t('qualityNotes.followUp.cols.model')}>
             <ModelSearchSelect
               models={models}
               allLabel={t('qualityNotes.followUp.modelAll')}
-              placeholder={t('qualityNotes.followUp.modelSearch')}
               emptyLabel={t('qualityNotes.noModelsMatch')}
               value={draft.model}
               onChange={model =>
                 setDraft(current => ({
                   ...current,
                   model,
-                  defectPart: current.model === model ? current.defectPart : ''
+                  defectPart: current.model === model ? current.defectPart : '',
+                  assemblyStation: current.model === model ? current.assemblyStation : ''
                 }))
               }
             />
@@ -213,19 +237,13 @@ export function QualityFollowUpEditModal({
             )}
           </div>
         )}
-        <Field label={t('qualityNotes.followUp.cols.owner')}>
-          <select
-            className={inputCls()}
+        <Field label={t('qualityNotes.followUp.ownerQuality')}>
+          <EmployeeAutocomplete
+            employees={employees}
             value={draft.ownerId}
-            onChange={event => setDraft(current => ({ ...current, ownerId: event.target.value }))}
-          >
-            <option value="">{t('qualityNotes.followUp.ownerNone')}</option>
-            {ownerChoices.map(employee => (
-              <option key={employee.id} value={employee.id}>
-                {employee.name}
-              </option>
-            ))}
-          </select>
+            onChange={ownerId => setDraft(current => ({ ...current, ownerId }))}
+            placeholder={t('qualityNotes.followUp.ownerSearch')}
+          />
         </Field>
         <Field label={t('qualityNotes.followUp.photo')}>
           {photoPreview && <img src={photoPreview} alt="" className="mb-2 h-24 w-24 rounded-lg object-cover" />}
@@ -239,25 +257,30 @@ export function QualityFollowUpEditModal({
             }}
           />
         </Field>
-        <Field label={t('qualityNotes.followUp.cols.vin')}>
-          <input
-            className={inputCls()}
-            dir="ltr"
-            value={draft.vins}
-            placeholder={t('qualityNotes.followUp.vinPh')}
-            onChange={event => setDraft(current => ({ ...current, vins: event.target.value }))}
+        <FollowUpVinField vins={draft.vins} onChange={vins => setDraft(current => ({ ...current, vins }))} />
+        <div className="grid gap-3 sm:col-span-2 sm:grid-cols-3">
+          <DefectTypeSearch
+            types={defectTypes}
+            value={draft.defectType}
+            onChange={defectType => setDraft(current => ({ ...current, defectType }))}
+            onAdd={onAddDefectType}
+            onRemove={onRemoveDefectType}
           />
-        </Field>
-        <DefectTypeSearch
-          types={defectTypes}
-          value={draft.defectType}
-          onChange={defectType => setDraft(current => ({ ...current, defectType }))}
-        />
-        <DefectPartSearch
-          modelValue={draft.model}
-          value={draft.defectPart}
-          onChange={defectPart => setDraft(current => ({ ...current, defectPart }))}
-        />
+          <Field label={t('qualityNotes.followUp.cols.defectDetail')}>
+            <input
+              className={inputCls()}
+              value={draft.defectDetail}
+              placeholder={t('qualityNotes.followUp.defectDetailPh')}
+              onChange={event => setDraft(current => ({ ...current, defectDetail: event.target.value }))}
+            />
+          </Field>
+          <DefectPartSearch
+            modelValue={draft.model}
+            assemblyStations={assemblyStations}
+            value={draft.defectPart}
+            onChange={(defectPart, assemblyStation) => setDraft(current => ({ ...current, defectPart, assemblyStation }))}
+          />
+        </div>
         {mode !== 'add' && (
           <Field label={t('qualityNotes.followUp.cols.rootCause')}>
             <input
@@ -282,13 +305,6 @@ export function QualityFollowUpEditModal({
           options={inspectionStations}
           value={draft.stations}
           onChange={stations => setDraft(current => ({ ...current, stations }))}
-        />
-        <StationMultiField
-          label={t('qualityNotes.followUp.cols.assemblyStation')}
-          placeholder={t('qualityNotes.followUp.cols.stationPick')}
-          options={assemblyStations}
-          value={draft.assemblyStation}
-          onChange={assemblyStation => setDraft(current => ({ ...current, assemblyStation }))}
         />
       </div>
     </Modal>

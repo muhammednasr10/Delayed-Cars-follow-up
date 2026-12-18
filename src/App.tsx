@@ -66,6 +66,7 @@ const MissionsPage = lazy(() => import('./Pages/production/MissionsPage').then(m
 const RequestsPage = lazy(() => import('./Pages/production/RequestsPage').then(m => ({ default: m.RequestsPage })))
 const ScratchesPage = lazy(() => import('./Pages/production/ScratchesPage').then(m => ({ default: m.ScratchesPage })))
 const EquipmentPage = lazy(() => import('./Pages/production/EquipmentPage').then(m => ({ default: m.EquipmentPage })))
+const AssemblyOeePage = lazy(() => import('./Pages/production/AssemblyOeePage').then(m => ({ default: m.AssemblyOeePage })))
 const InternalQualityPage = lazy(() =>
   import('./Pages/production/InternalQualityPage').then(m => ({ default: m.InternalQualityPage }))
 )
@@ -119,7 +120,10 @@ function Shell() {
     if (nav.productionPage === 'internalQuality' && nav.productionArea !== 'internalQuality') {
       nav.navigate({ productionArea: 'internalQuality', productionPage: 'internalQuality' })
     }
-  }, [nav.productionArea, nav.productionPage, nav.navigate])
+    if (nav.productionPage === 'oee' && nav.productionArea !== 'assembly') {
+      nav.setProductionPage('home')
+    }
+  }, [nav.productionArea, nav.productionPage, nav.navigate, nav.setProductionPage])
 
   useEffect(() => {
     if (nav.department === 'engineering' && nav.engineeringPage === 'stations') {
@@ -412,6 +416,11 @@ function Shell() {
                   {nav.productionPage === 'home' && (navLoading || canViewPage(pagePermForProduction('home'))) && (
                     <LazyPage>
                       <HomePage />
+                    </LazyPage>
+                  )}
+                  {nav.productionPage === 'oee' && (navLoading || canViewPage(pagePermForProduction('home'))) && (
+                    <LazyPage>
+                      <AssemblyOeePage />
                     </LazyPage>
                   )}
                   {nav.productionPage === 'missing' &&

@@ -283,6 +283,7 @@ export function useWorkDaysData(
     monthBreakdown,
     dayBreakdown,
     displayRows,
+    lineJph,
     totals,
     patchRow,
     flushSaveRow,

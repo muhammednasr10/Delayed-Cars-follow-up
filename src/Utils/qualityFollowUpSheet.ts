@@ -1,4 +1,5 @@
 import Papa from 'papaparse'
+import { formatFollowUpDay } from './qualityFollowUpInspected'
 
 export const QUALITY_FOLLOW_UP_SHEET_ID = '1YQErn0g7LOiPRHQPFqmoQVdMqsf8AhuzaRcMrfFO0s0'
 export const QUALITY_FOLLOW_UP_SHEET_GID = '1089937231'
@@ -9,6 +10,7 @@ export type QualityFollowUpRow = {
   model: string
   problem: string
   defectType: string
+  defectDetail?: string
   defectPart: string
   problemClass: '' | 'appearance' | 'function' | 'safety' | 'repeat'
   rootCause: string
@@ -27,6 +29,9 @@ export type QualityFollowUpRow = {
   ownerId?: string
   ownerName?: string
   vins?: string
+  /** Chassis boxes, including blanks, so the car count stays when a number is empty. */
+  vinList?: string[]
+  vehicleCount?: number
   photoUrl?: string
   actionHistory?: { round: string; date: string }[]
   lastRecurrence: string
@@ -60,6 +65,7 @@ const EMPTY_ROW: QualityFollowUpRow = {
   model: '',
   problem: '',
   defectType: '',
+  defectDetail: '',
   defectPart: '',
   problemClass: '',
   rootCause: '',
@@ -79,6 +85,32 @@ const EMPTY_ROW: QualityFollowUpRow = {
   status: '',
   actualClosure: '',
   statusOverride: ''
+}
+
+export const FOLLOW_UP_VIN_CAP = 30
+
+export function splitFollowUpVins(value: string | undefined): string[] {
+  return (value ?? '').split(/[,،]/).map(part => part.trim()).filter(Boolean)
+}
+
+export function resizeFollowUpVins(count: number, prev: string[]): string[] {
+  const nextCount = Math.max(0, Math.min(FOLLOW_UP_VIN_CAP, Math.floor(count)))
+  return Array.from({ length: nextCount }, (_, index) => prev[index] ?? '')
+}
+
+/** Boxes to show: saved list, or one box per chassis from older comma-separated text. */
+export function followUpVinSlots(row: Pick<QualityFollowUpRow, 'vins' | 'vinList' | 'vehicleCount'>): string[] {
+  if (Array.isArray(row.vinList)) return resizeFollowUpVins(row.vinList.length, row.vinList.map(item => item.trim()))
+  const parsed = splitFollowUpVins(row.vins)
+  const count = typeof row.vehicleCount === 'number' && Number.isFinite(row.vehicleCount) ? row.vehicleCount : parsed.length
+  return resizeFollowUpVins(count, parsed)
+}
+
+export function followUpVehicleCount(row: Pick<QualityFollowUpRow, 'vins' | 'vinList' | 'vehicleCount'>): number {
+  if (typeof row.vehicleCount === 'number' && Number.isFinite(row.vehicleCount) && row.vehicleCount >= 0) {
+    return Math.min(FOLLOW_UP_VIN_CAP, Math.floor(row.vehicleCount))
+  }
+  return followUpVinSlots(row).length
 }
 
 export type ReportStationReject = { station: string; qty: string }
@@ -124,6 +156,13 @@ export function reportRejectsPayload(items: ReportStationReject[], legacyQty = '
   }
 }
 
+export const FOLLOW_UP_DEFAULT_TARGET = 120
+
+export function followUpTargetQty(value: string): string {
+  const parsed = Math.floor(Number(value))
+  return Number.isFinite(parsed) && parsed > 0 ? String(parsed) : String(FOLLOW_UP_DEFAULT_TARGET)
+}
+
 export type FollowUpRejectedScope = 'total' | 'station'
 
 /** Total mode uses the sum. Station mode uses the highest station count, then the sum if none was entered. */
@@ -142,6 +181,21 @@ export function followUpRejectedMeasure(
   return Number.isFinite(total) ? total : null
 }
 
+/** العدد الظاهر في عمود المرفوض. الصفر يعني مفيش مرفوض. */
+export function followUpRejectedCount(
+  row: Pick<QualityFollowUpRow, 'reportRejects' | 'reportStations' | 'rejectedQty'>
+): number {
+  const total = Number(reportRejectsPayload(parseReportStationRejects(row), row.rejectedQty).rejectedQty)
+  return Number.isFinite(total) && total > 0 ? total : 0
+}
+
+/** آخر ظهور يتحدث لما المرفوض يظهر أو يتغير، ومن غير تاريخ متوقع. */
+export function followUpAppearanceDate(rejected: number, previousRejected: number, previousDate: string, todayIso: string): string {
+  if (rejected < 1) return previousDate.trim()
+  if (!previousDate.trim() || rejected !== previousRejected) return formatFollowUpDay(todayIso)
+  return previousDate.trim()
+}
+
 function headerName(cell: string): string {
   return cell.split('\n')[0]?.trim().toLowerCase() ?? ''
 }
@@ -152,10 +206,10 @@ export function parseQualityFollowUpCsv(csv: string): QualityFollowUpRow[] {
   const table = parsed.data.filter(row => row.some(cell => cell.trim() !== ''))
   if (table.length === 0) return []
 
-  const columns = new Map<Exclude<keyof QualityFollowUpRow, 'actionHistory'>, number>()
+  const columns = new Map<Exclude<keyof QualityFollowUpRow, 'actionHistory' | 'vinList' | 'vehicleCount'>, number>()
   table[0].forEach((cell, index) => {
     const field = HEADER_FIELDS[headerName(cell)]
-    if (field && field !== 'actionHistory') columns.set(field, index)
+    if (field && field !== 'actionHistory' && field !== 'vinList' && field !== 'vehicleCount') columns.set(field, index)
   })
 
   const rows: QualityFollowUpRow[] = []

@@ -1,8 +1,16 @@
 import {
   applyFollowUpActions,
+  carryFollowUpStudy,
   followUpColumnStatus,
+  followUpCorrectiveText,
+  followUpLastStudyTeamText,
+  nextFollowUpActionRound,
   followUpRowKey,
+  followUpStudies,
+  followUpVerificationOpensNewStudy,
+  nextFollowUpStep,
   followUpStudyChanges,
+  stampChangedStudySteps,
   nextFollowUpCaseId
 } from './qualityFollowUpActions'
 import { EMPTY_QUALITY_NOTE_8D } from '../Types/qualityNote'
@@ -64,6 +72,34 @@ describe('applyFollowUpActions', () => {
     expect(changes.actionHistory).toEqual([{ round: '1', date: '03 Dec 2026' }])
   })
 
+  it('sets the action start on the day corrective actions are first saved', () => {
+    const changes = followUpStudyChanges(
+      row({}),
+      { status: 'under_study', study8d: { ...EMPTY_QUALITY_NOTE_8D, d5Corrective: 'تغيير الجوان' } },
+      '2026-12-18'
+    )
+    expect(changes.actionStart).toBe('18 Dec 2026')
+    expect(changes.actionCount).toBe('1')
+  })
+
+  it('keeps an action start that is already written', () => {
+    const changes = followUpStudyChanges(
+      row({ actionStart: '03 Dec 2026' }),
+      { status: 'under_study', study8d: { ...EMPTY_QUALITY_NOTE_8D, d5Corrective: 'تغيير الجوان' } },
+      '2026-12-18'
+    )
+    expect(changes.actionStart).toBeUndefined()
+  })
+
+  it('fills a missing action start when corrective actions were saved earlier', () => {
+    const changes = followUpStudyChanges(
+      row({}),
+      { status: 'under_study', study8d: { ...EMPTY_QUALITY_NOTE_8D, d5Corrective: 'تغيير الجوان' } },
+      '2026-12-18'
+    )
+    expect(changes.actionStart).toBe('18 Dec 2026')
+  })
+
   it('writes the fishbone causes into the table root cause', () => {
     const diagram = serializeQualityNoteFishbone({
       v: 1,
@@ -92,22 +128,115 @@ describe('nextFollowUpCaseId', () => {
   })
 })
 
+describe('stampChangedStudySteps', () => {
+  it('stamps only the step whose text changed', () => {
+    const previous = { ...EMPTY_QUALITY_NOTE_8D, d1Team: 'فريق' }
+    const next = { ...previous, d2Problem: 'صوت' }
+    const stamps = stampChangedStudySteps(previous, next, { d1Team: '2026-12-01T10:00:00.000Z' }, '2026-12-18T17:30:00.000Z')
+    expect(stamps.d1Team).toBe('2026-12-01T10:00:00.000Z')
+    expect(stamps.d2Problem).toBe('2026-12-18T17:30:00.000Z')
+  })
+})
+
+describe('followUpStudies', () => {
+  it('shows one study when only the current 8D record exists', () => {
+    expect(followUpStudies({ study8d: { ...EMPTY_QUALITY_NOTE_8D, d1Team: 'جودة: أحمد' } })).toHaveLength(1)
+    expect(followUpStudies({})).toHaveLength(0)
+  })
+
+  it('reads the team from the latest study', () => {
+    expect(
+      followUpLastStudyTeamText({
+        studies: [
+          {
+            id: '1',
+            savedAt: '2026-12-01',
+            study8d: { ...EMPTY_QUALITY_NOTE_8D, d1Team: 'جودة: أحمد' },
+            studyNotes: null,
+            status: 'under_study'
+          },
+          {
+            id: '2',
+            savedAt: '2026-12-18',
+            study8d: { ...EMPTY_QUALITY_NOTE_8D, d1Team: 'جودة: سارة' },
+            studyNotes: null,
+            status: 'under_study'
+          }
+        ]
+      })
+    ).toBe('جودة: سارة')
+  })
+})
+
+describe('carryFollowUpStudy', () => {
+  it('copies the working steps and leaves verification empty', () => {
+    const carried = carryFollowUpStudy({
+      ...EMPTY_QUALITY_NOTE_8D,
+      d1Team: 'جودة: أحمد',
+      d2Problem: 'صوت',
+      d3Containment: 'عزل',
+      d5Corrective: 'تغيير الجوان',
+      d6Implement: 'تحقق قديم',
+      d8Congratulate: 'إغلاق'
+    })
+    expect(carried.d1Team).toBe('جودة: أحمد')
+    expect(carried.d5Corrective).toBe('تغيير الجوان')
+    expect(carried.d6Implement).toBe('')
+    expect(carried.d8Congratulate).toBe('')
+    expect(followUpCorrectiveText(carried)).toBe('تغيير الجوان')
+  })
+
+  it('numbers the next action only after a start date exists', () => {
+    expect(nextFollowUpActionRound(row({ actionStart: '03 Dec 2026', actionCount: '1' }))).toBe(2)
+    expect(nextFollowUpActionRound(row({ actionStart: '', actionCount: '' }))).toBe(1)
+  })
+})
+
+describe('nextFollowUpStep', () => {
+  const row = { problem: 'صوت', rootCause: 'لحام' }
+  it('opens the following 8D step', () => {
+    expect(nextFollowUpStep(EMPTY_QUALITY_NOTE_8D, row)?.code).toBe('D1')
+    expect(nextFollowUpStep({ ...EMPTY_QUALITY_NOTE_8D, d1Team: 'فريق' }, row)?.code).toBe('D2')
+    expect(nextFollowUpStep({ ...EMPTY_QUALITY_NOTE_8D, d1Team: 'فريق', d2Problem: 'تفصيلة', d3Containment: 'عزل' }, row)?.code).toBe('D4')
+  })
+
+  it('asks for a new study when verification is done and rejects remain', () => {
+    const verified = {
+      ...EMPTY_QUALITY_NOTE_8D,
+      d1Team: 'فريق',
+      d2Problem: 'تفصيلة',
+      d3Containment: 'عزل',
+      d4RootCause: 'سبب',
+      d5Corrective: 'إجراء',
+      d6Implement: 'اتراجع'
+    }
+    expect(nextFollowUpStep(verified, row)?.code).toBe('D7')
+    expect(followUpVerificationOpensNewStudy(verified, row, 3)).toBe(true)
+    expect(followUpVerificationOpensNewStudy(verified, row, 0)).toBe(false)
+  })
+})
+
 describe('followUpColumnStatus', () => {
   const base = {
     problem: 'صوت',
     rootCause: 'لحام',
     inspected: 10,
     target: 120,
-    rejected: 2,
-    rejectedLimit: 5
+    rejected: 2
   }
 
   it('starts as a new problem', () => {
     expect(followUpColumnStatus(base)).toEqual({ kind: 'new' })
   })
 
-  it('becomes under study after the badge is opened', () => {
-    expect(followUpColumnStatus({ ...base, studyStarted: true })).toEqual({ kind: 'study', step: null })
+  it('stays a new problem until the work team is written', () => {
+    expect(followUpColumnStatus({ ...base, studyStarted: true })).toEqual({ kind: 'new' })
+    expect(
+      followUpColumnStatus({
+        ...base,
+        study8d: { ...EMPTY_QUALITY_NOTE_8D, d1Team: 'فريق الجودة' }
+      })
+    ).toEqual({ kind: 'study', step: 'D1' })
   })
 
   it('shows the latest written 8D step', () => {
@@ -119,14 +248,21 @@ describe('followUpColumnStatus', () => {
     ).toEqual({ kind: 'study', step: 'D3' })
   })
 
-  it('closes when inspected reaches the target and rejected stays under the limit', () => {
-    expect(followUpColumnStatus({ ...base, inspected: 120, studyStarted: true })).toEqual({ kind: 'closed' })
+  it('closes when inspected reaches the target and nothing was rejected', () => {
+    expect(followUpColumnStatus({ ...base, inspected: 120, rejected: 0, studyStarted: true })).toEqual({ kind: 'closed' })
   })
 
-  it('stays open when rejected reaches the limit', () => {
-    expect(followUpColumnStatus({ ...base, inspected: 130, rejected: 5, studyStarted: true })).toEqual({
+  it('stays open when a single car was rejected', () => {
+    expect(
+      followUpColumnStatus({
+        ...base,
+        inspected: 130,
+        rejected: 1,
+        study8d: { ...EMPTY_QUALITY_NOTE_8D, d1Team: 'فريق الجودة' }
+      })
+    ).toEqual({
       kind: 'study',
-      step: null
+      step: 'D1'
     })
   })
 })

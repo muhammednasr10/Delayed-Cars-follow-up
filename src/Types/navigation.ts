@@ -3,6 +3,7 @@ export type DepartmentId = 'production' | 'warehouses' | 'planning' | 'engineeri
 export type ProductionPage =
   | 'overview'
   | 'home'
+  | 'oee'
   | 'missing'
   | 'vehicles'
   | 'training'

@@ -34,8 +34,6 @@ export function QualityHome() {
           models: [],
           pageTarget: saved.target,
           modelTargets: saved.modelTargets,
-          rejectedLimit: saved.rejectedLimit,
-          rejectedScope: saved.rejectedScope,
           today: localTodayIso()
         }
         const rows = shared?.rows ?? loadFollowUpCases()

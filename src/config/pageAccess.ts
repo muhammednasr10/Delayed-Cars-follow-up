@@ -429,6 +429,7 @@ export const APP_PAGE_DEFINITIONS: AppPageDef[] = [
 
 const PAGE_BY_PRODUCTION: Record<string, AppPagePermissionKey> = {
   home: 'production_home',
+  oee: 'production_home',
   missing: 'production_missing',
   vehicles: 'production_productivity',
   training: 'production_training',

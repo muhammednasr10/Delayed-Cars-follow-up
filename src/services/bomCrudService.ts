@@ -162,6 +162,9 @@ export type IplPartHit = {
   id: string
   name: string
   partNumber: string
+  stationNumber: string
+  stationName: string
+  stationCodeText: string
 }
 
 function iplFilterToken(value: string): string {
@@ -178,7 +181,7 @@ export async function searchIplPartsForModels(modelNames: string[], term: string
     models.map(async model => {
       const { data, error } = await client()
         .from('v_bom_items_detail')
-        .select('id, part_number, part_name_ar, part_name, part_name_en')
+        .select('id, part_number, part_name_ar, part_name, part_name_en, station_number, station_name, station_code_text')
         .or(
           `and(or(part_number.ilike.%${text}%,part_name.ilike.%${text}%,part_name_ar.ilike.%${text}%,part_name_en.ilike.%${text}%),or(vehicle_model_name.ilike.%${model}%,applicable_models_text.ilike.%${model}%))`
         )
@@ -190,6 +193,9 @@ export async function searchIplPartsForModels(modelNames: string[], term: string
         part_name_ar: string | null
         part_name: string | null
         part_name_en: string | null
+        station_number: string | null
+        station_name: string | null
+        station_code_text: string | null
       }[]
     })
   )
@@ -200,10 +206,17 @@ export async function searchIplPartsForModels(modelNames: string[], term: string
     const name = row.part_name_ar?.trim() || row.part_name?.trim() || row.part_name_en?.trim() || ''
     const partNumber = row.part_number?.trim() || ''
     if (!name && !partNumber) continue
-    const key = `${partNumber}|${name}`
+    const key = `${partNumber}|${name}|${row.station_number ?? ''}|${row.station_code_text ?? ''}`
     if (seen.has(key)) continue
     seen.add(key)
-    hits.push({ id: row.id, name: name || partNumber, partNumber })
+    hits.push({
+      id: row.id,
+      name: name || partNumber,
+      partNumber,
+      stationNumber: row.station_number?.trim() || '',
+      stationName: row.station_name?.trim() || '',
+      stationCodeText: row.station_code_text?.trim() || ''
+    })
     if (hits.length >= 12) break
   }
   return hits

@@ -70,4 +70,5 @@ export type QualityNoteStudyPatch = {
     round: number
     date: string
   }
+  targetQty?: string
 }

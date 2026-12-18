@@ -23,6 +23,7 @@ import {
 } from '../../Types/qualityNote'
 import { QUALITY_NOTE_8D_STEPS, QUALITY_NOTE_STUDY_STATUSES } from './qualityNoteConstants'
 import { printQualityStudy } from '../../Utils/qualityStudyPrint'
+import type { FollowUpStepStamps } from '../../Utils/qualityFollowUpActions'
 import { QualityNote8dFields } from './QualityNote8dFields'
 
 type FollowUpChoice = 'under_study' | 'closed' | 'new_action' | 'action_round'
@@ -34,9 +35,12 @@ type Props = {
   onSave: (id: string, patch: QualityNoteStudyPatch) => void
   saving?: boolean
   followUp?: { rejectedOver: boolean }
+  zIndexClass?: string
+  stepSavedAt?: FollowUpStepStamps
+  studySavedAt?: string
 }
 
-export function QualityNoteStudyModal({ open, note, onClose, onSave, saving, followUp }: Props) {
+export function QualityNoteStudyModal({ open, note, onClose, onSave, saving, followUp, zIndexClass, stepSavedAt, studySavedAt }: Props) {
   const { t } = useLang()
   const [status, setStatus] = useState<QualityNoteStatus>('under_study')
   const [choice, setChoice] = useState<FollowUpChoice>('under_study')
@@ -105,6 +109,7 @@ export function QualityNoteStudyModal({ open, note, onClose, onSave, saving, fol
       icon={<Microscope className="h-5 w-5" />}
       onClose={onClose}
       maxWidthClass="max-w-5xl"
+      zIndexClass={zIndexClass}
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-bold text-slate-400">
@@ -205,6 +210,8 @@ export function QualityNoteStudyModal({ open, note, onClose, onSave, saving, fol
           study8d={study8d}
           fishbone={fishbone}
           problemHead={problemHead}
+          savedAt={stepSavedAt}
+          savedOn={studySavedAt}
           onFishbone={applyFishbone}
           onStep={setStep}
         />

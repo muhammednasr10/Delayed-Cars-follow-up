@@ -1,18 +1,30 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLang } from '../i18n/LanguageContext'
-import { reportRejectsPayload, type FollowUpRejectedScope, type QualityFollowUpRow } from '../Utils/qualityFollowUpSheet'
-import { parseFollowUpDate } from '../Utils/qualityFollowUpInspected'
+import { followUpAppearanceDate, followUpRejectedCount, followUpTargetQty, reportRejectsPayload, type FollowUpRejectedScope, type QualityFollowUpRow } from '../Utils/qualityFollowUpSheet'
+import { formatFollowUpDay, parseFollowUpDate } from '../Utils/qualityFollowUpInspected'
 import { localTodayIso } from '../Utils/planningDailyTracking'
 import { getExitProductivityBetween } from '../services/exitProductivityService'
 import { getStations, getVehicleModels } from '../services/settingsService'
 import { getEmployees } from '../services/employeesService'
+import { getFactoryOrgUnits } from '../services/factoryOrgService'
+import { belongsToQualityAdministration, followUpTeamEmployeeIds } from '../Utils/factoryOrgHierarchy'
+import type { FactoryOrgUnit } from '../Types/factoryOrg'
 import type { EntryProductivityDay } from '../Types/entryProductivity'
 import type { Station, VehicleModel } from '../Types/settings'
 import type { Employee } from '../Types/employee'
 import {
   applyFollowUpActions,
   followUpRowKey,
+  carryFollowUpStudy,
+  followUpLastStudyTeamText,
+  followUpStudies,
+  nextFollowUpActionRound,
   followUpStudyChanges,
+  missingCorrectiveStart,
+  stampChangedStudySteps,
+  followUpVerificationOpensNewStudy,
+  nextFollowUpStep,
+  writtenStudyStep,
   loadFollowUpActions,
   loadFollowUpCases,
   nextFollowUpCaseId,
@@ -20,7 +32,7 @@ import {
   saveFollowUpCases,
   type FollowUpActionRecord
 } from '../Utils/qualityFollowUpActions'
-import type { QualityNoteStudyPatch } from '../Types/qualityNote'
+import { EMPTY_QUALITY_NOTE_8D, type QualityNote8D, type QualityNoteStudyPatch } from '../Types/qualityNote'
 import {
   deleteSharedFollowUpCase,
   loadSharedFollowUp,
@@ -65,6 +77,23 @@ export function useQualityFollowUp() {
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<QualityFollowUpRow | null>(null)
   const [studying, setStudying] = useState<QualityFollowUpRow | null>(null)
+  const [studyingId, setStudyingId] = useState<string | null>(null)
+  const [studyLog, setStudyLog] = useState<QualityFollowUpRow | null>(null)
+  const [teamTarget, setTeamTarget] = useState<QualityFollowUpRow | null>(null)
+  const [teamIsNew, setTeamIsNew] = useState(false)
+  const [pendingVerification, setPendingVerification] = useState<{
+    studyId: string | null
+    study8d: QualityNote8D
+    carried: QualityNote8D
+  } | null>(null)
+  const [stepTarget, setStepTarget] = useState<{
+    row: QualityFollowUpRow
+    studyId: string | null
+    stepKey: keyof QualityNote8D
+    code: string
+    study8d: QualityNote8D
+    carried?: QualityNote8D
+  } | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<QualityFollowUpRow | null>(null)
   const [pageTarget, setPageTarget] = useState<number | null>(initialSettings.target)
   const [rejectedLimit, setRejectedLimit] = useState<number | null>(initialSettings.rejectedLimit)
@@ -72,7 +101,7 @@ export function useQualityFollowUp() {
   const [defectTypes, setDefectTypes] = useState<string[]>(initialSettings.defectTypes)
   const [modelTargets, setModelTargets] = useState<Record<string, number>>(initialSettings.modelTargets)
   const [employees, setEmployees] = useState<Employee[]>([])
-  const [targetOpen, setTargetOpen] = useState(false)
+  const [orgUnits, setOrgUnits] = useState<FactoryOrgUnit[]>([])
   const [shareError, setShareError] = useState('')
   const alerted = useRef(new Set<string>())
 
@@ -105,17 +134,19 @@ export function useQualityFollowUp() {
     if (shared) setActions(shared.actions)
     const starts = nextRows.map(row => parseFollowUpDate(row.actionStart)).filter((day): day is string => Boolean(day))
     try {
-      const [days, models, stationRows, people] = await Promise.all([
+      const [days, models, stationRows, people, units] = await Promise.all([
         starts.length > 0
           ? getExitProductivityBetween([...starts].sort()[0] ?? localTodayIso(), localTodayIso(), 'assembly')
           : Promise.resolve([]),
         getVehicleModels(),
         getStations(),
-        getEmployees().catch(() => [] as Employee[])
+        getEmployees().catch(() => [] as Employee[]),
+        getFactoryOrgUnits().catch(() => [] as FactoryOrgUnit[])
       ])
       setExitDays(days)
       setVehicleModels(models)
       setStations(stationRows)
+      setOrgUnits(units)
       setEmployees(people.filter(person => person.isActive && person.employmentStatus !== 'resigned' && person.employmentStatus !== 'terminated'))
       setExitReady(starts.length > 0)
     } catch {
@@ -129,8 +160,39 @@ export function useQualityFollowUp() {
     void load()
   }, [load])
 
+  useEffect(() => {
+    if (loading) return
+    const today = localTodayIso()
+    const updates: QualityFollowUpRow[] = []
+    const next = cases.map(row => {
+      let updated = row
+      let changed = false
+      const start = missingCorrectiveStart(row, actions[followUpRowKey(row)], today)
+      if (start) {
+        updated = { ...updated, actionStart: start, actionCount: updated.actionCount.trim() || '1' }
+        changed = true
+      }
+      if (followUpRejectedCount(updated) >= 1 && !updated.lastRecurrence.trim()) {
+        updated = { ...updated, lastRecurrence: formatFollowUpDay(today) }
+        changed = true
+      }
+      if (!changed) return row
+      updates.push(updated)
+      return updated
+    })
+    if (updates.length === 0) return
+    writeCases(next)
+    for (const row of updates) {
+      void upsertSharedFollowUpCase(row, actions[followUpRowKey(row)]).catch(() => setShareError(t('qualityNotes.followUp.shareError')))
+    }
+  }, [actions, cases, loading])
+
   const rows = useMemo(() => applyFollowUpActions(cases, actions), [actions, cases])
   const stationChoices = useMemo(() => followUpStationChoices(stations), [stations])
+  const qualityEmployees = useMemo(
+    () => employees.filter(person => belongsToQualityAdministration(person.factoryOrgUnitId, orgUnits)),
+    [employees, orgUnits]
+  )
   const modelNames = useMemo(
     () => vehicleModels.filter(model => model.is_active).map(model => model.name).sort((a, b) => a.localeCompare(b, 'en')),
     [vehicleModels]
@@ -143,11 +205,9 @@ export function useQualityFollowUp() {
       models: vehicleModels.map(model => ({ id: model.id, name: model.name, parentId: model.parent_model_id })),
       pageTarget,
       modelTargets,
-      rejectedLimit,
-      rejectedScope,
       today: localTodayIso()
     }),
-    [actions, exitDays, exitReady, modelTargets, pageTarget, rejectedLimit, rejectedScope, vehicleModels]
+    [actions, exitDays, exitReady, modelTargets, pageTarget, vehicleModels]
   )
   const indexed = useMemo(() => indexFollowUpRows(rows, viewContext), [rows, viewContext])
   const filters = useMemo<FollowUpListFilters>(
@@ -176,21 +236,26 @@ export function useQualityFollowUp() {
 
   useEffect(() => {
     for (const item of indexed) {
-      if (!item.row.ownerId || item.view.status.kind === 'closed') continue
-      const event = item.view.rejectedOver ? 'quality_follow_up_rejected' : item.view.late ? 'quality_follow_up_late' : null
-      if (!event) continue
-      const key = `${item.row.caseId}:${event}`
+      if (item.view.status.kind === 'closed' || !item.view.rejectedOver) continue
+      const memberIds = followUpTeamEmployeeIds(
+        followUpLastStudyTeamText(actions[followUpRowKey(item.row)]),
+        employees
+      )
+      if (memberIds.length === 0) continue
+      const key = `${item.row.caseId}:quality_follow_up_rejected:${[...memberIds].sort().join(',')}`
       if (alerted.current.has(key)) continue
       alerted.current.add(key)
-      void notifyQualityFollowUpOwner({
-        employeeId: item.row.ownerId,
-        event,
-        caseId: item.row.caseId,
-        title: item.row.defectType || item.row.problem,
-        model: item.row.model
-      }).catch(() => undefined)
+      for (const employeeId of memberIds) {
+        void notifyQualityFollowUpOwner({
+          employeeId,
+          event: 'quality_follow_up_rejected',
+          caseId: item.row.caseId,
+          title: item.row.defectType || item.row.problem,
+          model: item.row.model
+        }).catch(() => undefined)
+      }
     }
-  }, [indexed])
+  }, [actions, employees, indexed])
 
   function pushCase(row: QualityFollowUpRow, study?: FollowUpActionRecord) {
     void upsertSharedFollowUpCase(row, study)
@@ -213,10 +278,105 @@ export function useQualityFollowUp() {
     writeActions({ ...actions, [key]: { ...actions[key], ...patch, patch: { ...actions[key]?.patch, ...patch.patch } } })
   }
 
-  function startStudy(row: QualityFollowUpRow) {
+  function closeTeamModal() {
+    setTeamTarget(null)
+    setTeamIsNew(false)
+    setPendingVerification(null)
+  }
+
+  function confirmStudyTeam(row: QualityFollowUpRow, team: string) {
+    const name = team.trim()
+    if (!name) return
     const current = actions[followUpRowKey(row)]
-    updateAction(row, { studyStarted: true })
-    pushCase(row, { ...current, studyStarted: true })
+    if (teamIsNew) {
+      const today = localTodayIso()
+      const now = new Date().toISOString()
+      const existing = followUpStudies(current)
+      const verified = pendingVerification
+      const updated = verified
+        ? existing.map((item, index) => {
+            const match = verified.studyId ? item.id === verified.studyId : index === existing.length - 1
+            if (!match) return item
+            return {
+              ...item,
+              savedAt: today,
+              study8d: verified.study8d,
+              stepSavedAt: stampChangedStudySteps(item.study8d, verified.study8d, item.stepSavedAt, now)
+            }
+          })
+        : existing
+      const carried = verified?.carried ?? carryFollowUpStudy(EMPTY_QUALITY_NOTE_8D)
+      const createdStudy = { ...EMPTY_QUALITY_NOTE_8D, d1Team: name }
+      const created = {
+        id: crypto.randomUUID(),
+        savedAt: today,
+        study8d: createdStudy,
+        carried,
+        stepSavedAt: stampChangedStudySteps(undefined, createdStudy, undefined, now),
+        studyNotes: null,
+        status: 'under_study' as const
+      }
+      const studies = [...updated, created]
+      const nextStudy: FollowUpActionRecord = {
+        ...current,
+        studyStarted: true,
+        study8d: created.study8d,
+        studyStatus: 'under_study',
+        studies
+      }
+      updateAction(row, nextStudy)
+      pushCase(row, nextStudy)
+      closeTeamModal()
+      const next = nextFollowUpStep(created.study8d, row)
+      if (next) {
+        setStepTarget({
+          row,
+          studyId: created.id,
+          stepKey: next.key,
+          code: next.code,
+          study8d: created.study8d,
+          carried
+        })
+      }
+      return
+    }
+    const now = new Date().toISOString()
+    const study8d = {
+      ...EMPTY_QUALITY_NOTE_8D,
+      ...current?.study8d,
+      d1Team: name
+    }
+    const existing = followUpStudies(current)
+    const studies =
+      existing.length > 0
+        ? existing.map((item, index) =>
+            index === 0
+              ? {
+                  ...item,
+                  study8d: { ...item.study8d, d1Team: name },
+                  stepSavedAt: stampChangedStudySteps(item.study8d, { ...item.study8d, d1Team: name }, item.stepSavedAt, now)
+                }
+              : item
+          )
+        : [
+            {
+              id: crypto.randomUUID(),
+              savedAt: localTodayIso(),
+              study8d,
+              stepSavedAt: stampChangedStudySteps(undefined, study8d, undefined, now),
+              studyNotes: current?.studyNotes ?? null,
+              status: 'under_study' as const
+            }
+          ]
+    const nextStudy: FollowUpActionRecord = {
+      ...current,
+      studyStarted: true,
+      study8d: studies[studies.length - 1]?.study8d ?? study8d,
+      studies
+    }
+    updateAction(row, nextStudy)
+    pushCase(row, nextStudy)
+    closeTeamModal()
   }
 
   async function saveDraft(draft: FollowUpDraft) {
@@ -233,33 +393,41 @@ export function useQualityFollowUp() {
     const fields = {
       model: draft.model.trim() || t('qualityNotes.followUp.modelAll'),
       defectType: draft.defectType.trim(),
+      defectDetail: draft.defectDetail.trim(),
       defectPart: draft.defectPart.trim(),
-      problem: [draft.defectType.trim(), draft.defectPart.trim()].filter(Boolean).join(' — '),
+      problem: [draft.defectType.trim(), draft.defectDetail.trim(), draft.defectPart.trim()].filter(Boolean).join(' — '),
       problemClass: draft.problemClass,
       ownerId: draft.ownerId,
       ownerName: draft.ownerId ? employees.find(person => person.id === draft.ownerId)?.fullName ?? editing?.ownerName ?? '' : '',
-      vins: draft.vins.trim(),
+      vins: draft.vins.map(vin => vin.trim()).filter(Boolean).join('، '),
+      vinList: draft.vins.map(vin => vin.trim()),
+      vehicleCount: draft.vins.length,
       photoUrl,
       rootCause: draft.rootCause.trim(),
       reportStations: rejects.reportStations,
       reportRejects: rejects.reportRejects,
       stations: draft.stations.trim(),
       assemblyStation: draft.assemblyStation.trim(),
-      rejectedQty: rejects.rejectedQty
+      rejectedQty: rejects.rejectedQty,
+      targetQty: followUpTargetQty(draft.targetQty),
+      lastRecurrence: followUpAppearanceDate(
+        Number(rejects.rejectedQty) > 0 ? Number(rejects.rejectedQty) : 0,
+        editing ? followUpRejectedCount(editing) : 0,
+        editing?.lastRecurrence ?? '',
+        localTodayIso()
+      )
     }
     if (!fields.defectType || !fields.defectPart || !fields.problemClass) return
     if (adding) {
       const created: QualityFollowUpRow = {
         canNo: '',
         ...fields,
-        targetQty: '',
         actionStart: '',
         caseId,
         targetClosure: '',
         inspectedQty: '',
         actionCount: '',
         previousAction: '',
-        lastRecurrence: '',
         status: '',
         actualClosure: '',
         statusOverride: ''
@@ -275,15 +443,105 @@ export function useQualityFollowUp() {
     setEditing(null)
   }
 
-  async function saveStudy(row: QualityFollowUpRow, patch: QualityNoteStudyPatch) {
-    const changes = followUpStudyChanges(row, patch, localTodayIso())
+  function openNextStudyStep(row: QualityFollowUpRow) {
     const current = actions[followUpRowKey(row)]
+    const studies = followUpStudies(current)
+    const active = [...studies].reverse().find(item => writtenStudyStep(item.study8d, row)) ?? studies[studies.length - 1]
+    const study8d = active?.study8d ?? current?.study8d ?? { ...EMPTY_QUALITY_NOTE_8D }
+    const next = nextFollowUpStep(study8d, row)
+    if (followUpVerificationOpensNewStudy(study8d, row, followUpRejectedCount(row))) {
+      setStepTarget({ row, studyId: active?.id ?? null, stepKey: 'd6Implement', code: 'D6', study8d, carried: active?.carried })
+      return
+    }
+    if (!next) return
+    if (next.key === 'd1Team') {
+      setTeamIsNew(false)
+      setPendingVerification(null)
+      setTeamTarget(row)
+      return
+    }
+    setStepTarget({ row, studyId: active?.id ?? null, stepKey: next.key, code: next.code, study8d, carried: active?.carried })
+  }
+
+  function saveStepStudy(study8d: QualityNote8D, extra?: { targetQty: string; restartAction: true }) {
+    if (!stepTarget) return
+    const row = stepTarget.row
+    const current = actions[followUpRowKey(row)]
+    const notes = followUpStudies(current).find(item => item.id === stepTarget.studyId)?.studyNotes ?? current?.studyNotes ?? null
+    const followUpAction = extra?.restartAction
+      ? { kind: 'round' as const, round: nextFollowUpActionRound(row), date: localTodayIso() }
+      : undefined
+    void saveStudy(
+      row,
+      {
+        status: 'under_study',
+        study8d,
+        studyNotes: notes,
+        ...(followUpAction ? { followUpAction } : {}),
+        ...(extra?.targetQty ? { targetQty: extra.targetQty } : {})
+      },
+      stepTarget.studyId
+    )
+    setStepTarget(null)
+  }
+
+  function startVerifiedStudy(study8d: QualityNote8D) {
+    if (!stepTarget) return
+    const note = study8d.d6Implement.trim() || t('qualityNotes.followUp.d6NewStudyNote')
+    setPendingVerification({
+      studyId: stepTarget.studyId,
+      study8d: { ...stepTarget.study8d, d6Implement: note },
+      carried: carryFollowUpStudy(stepTarget.study8d)
+    })
+    setTeamIsNew(true)
+    setTeamTarget(stepTarget.row)
+    setStepTarget(null)
+  }
+
+  function openLoggedStudy(row: QualityFollowUpRow, studyId: string) {
+    setStudying(row)
+    setStudyingId(studyId)
+  }
+
+  function beginFollowUpStudy(row: QualityFollowUpRow) {
+    setStudying(row)
+    setStudyingId(`new:${crypto.randomUUID()}`)
+  }
+
+  async function saveStudy(row: QualityFollowUpRow, patch: QualityNoteStudyPatch, studyId?: string | null) {
+    const current = actions[followUpRowKey(row)]
+    const study8d = patch.study8d ?? { ...EMPTY_QUALITY_NOTE_8D }
+    const entryId = studyId && !studyId.startsWith('new:') ? studyId : null
+    const previousEntry = entryId ? followUpStudies(current).find(item => item.id === entryId) : undefined
+    const previous8d = previousEntry?.study8d
+    const changes = {
+      ...followUpStudyChanges(row, patch, localTodayIso()),
+      ...(patch.targetQty ? { targetQty: followUpTargetQty(patch.targetQty) } : {})
+    }
+    const now = new Date().toISOString()
+    const entry = {
+      id: studyId && !studyId.startsWith('new:') ? studyId : crypto.randomUUID(),
+      savedAt: localTodayIso(),
+      study8d,
+      carried: previousEntry?.carried,
+      stepSavedAt: stampChangedStudySteps(previous8d, study8d, previousEntry?.stepSavedAt, now),
+      studyNotes: patch.studyNotes ?? null,
+      status: patch.status
+    }
+    const existing = followUpStudies(current)
+    const nextStudies = existing.some(item => item.id === entry.id)
+      ? existing.map(item => (item.id === entry.id ? entry : item))
+      : [...existing, entry]
+    const active = [...nextStudies].reverse().find(item => writtenStudyStep(item.study8d, row)) ?? nextStudies[nextStudies.length - 1]
     const nextStudy: FollowUpActionRecord = {
       ...current,
-      studyNotes: patch.studyNotes,
-      study8d: patch.study8d,
-      studyStatus: patch.status,
-      studyStarted: true
+      studies: nextStudies,
+      studyNotes: active?.studyNotes ?? null,
+      study8d: active?.study8d,
+      stepSavedAt: active?.stepSavedAt,
+      studySavedAt: active?.savedAt,
+      studyStatus: active?.status,
+      studyStarted: Boolean(active?.study8d?.d1Team.trim())
     }
     writeCases(cases.map(item => (item.caseId === row.caseId ? { ...item, ...changes } : item)))
     updateAction(row, nextStudy)
@@ -296,17 +554,39 @@ export function useQualityFollowUp() {
     void load(true)
   }
 
-  function rememberSettings(
-    nextTarget: number | null,
-    nextRejected: number | null,
-    nextTypes: string[],
-    nextScope: FollowUpRejectedScope,
-    nextTargets: Record<string, number>
-  ) {
+  function addDefectType(name: string) {
+    const next = name.trim()
+    if (!next || defectTypes.some(type => type.trim().toLowerCase() === next.toLowerCase())) return
+    const settings = {
+      target: pageTarget,
+      rejectedLimit,
+      rejectedScope,
+      defectTypes: [...defectTypes, next],
+      modelTargets
+    }
+    applySettings(settings)
+    void saveSharedFollowUpSettings(settings).catch(() => setShareError(t('qualityNotes.followUp.settingsShareError')))
+  }
+
+  function removeDefectType(name: string) {
+    const key = name.trim().toLowerCase()
+    if (!key) return
+    const settings = {
+      target: pageTarget,
+      rejectedLimit,
+      rejectedScope,
+      defectTypes: defectTypes.filter(type => type.trim().toLowerCase() !== key),
+      modelTargets
+    }
+    applySettings(settings)
+    void saveSharedFollowUpSettings(settings).catch(() => setShareError(t('qualityNotes.followUp.settingsShareError')))
+  }
+
+  function rememberSettings(nextTarget: number | null, nextTypes: string[], nextTargets: Record<string, number>) {
     const settings = {
       target: nextTarget,
-      rejectedLimit: nextRejected,
-      rejectedScope: nextScope,
+      rejectedLimit,
+      rejectedScope,
       defectTypes: nextTypes,
       modelTargets: nextTargets
     }
@@ -331,13 +611,14 @@ export function useQualityFollowUp() {
     loading,
     shareError,
     pageTarget,
-    rejectedLimit,
-    rejectedScope,
     defectTypes,
     modelTargets,
     modelNames,
+    vehicleModels,
     stationChoices,
     employees,
+    orgUnits,
+    qualityEmployees,
     cases,
     actions,
     stats,
@@ -362,15 +643,30 @@ export function useQualityFollowUp() {
     setEditing,
     studying,
     setStudying,
+    studyingId,
+    setStudyingId,
+    studyLog,
+    setStudyLog,
+    openLoggedStudy,
+    beginFollowUpStudy,
+    teamTarget,
+    teamSeed: teamIsNew ? pendingVerification?.carried.d1Team ?? '' : '',
+    setTeamTarget,
+    confirmStudyTeam,
+    closeTeamModal,
+    startVerifiedStudy,
+    stepTarget,
+    setStepTarget,
+    openNextStudyStep,
+    saveStepStudy,
     studyingView,
     deleteTarget,
     setDeleteTarget,
-    targetOpen,
-    setTargetOpen,
     load,
-    startStudy,
     saveDraft,
     saveStudy,
+    addDefectType,
+    removeDefectType,
     rememberSettings,
     confirmDelete,
     nextCaseId: nextFollowUpCaseId(cases)

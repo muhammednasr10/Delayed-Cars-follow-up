@@ -1,4 +1,4 @@
-import { Plus, RefreshCw, Settings2 } from 'lucide-react'
+import { Plus, RefreshCw } from 'lucide-react'
 import { useLang } from '../../i18n/LanguageContext'
 import { FilterMultiSelect } from '../FilterMultiSelect'
 import type { FollowUpCountedOption, FollowUpStatKey } from '../../Utils/qualityFollowUpView'
@@ -15,10 +15,8 @@ type Props = {
   onStat: (key: FollowUpStatKey) => void
   query: string
   onQuery: (value: string) => void
-  pageTarget: number | null
   shareError: string
   loading: boolean
-  onOpenSettings: () => void
   onRefresh: () => void
   onAdd: () => void
   modelOptions: FollowUpCountedOption[]
@@ -88,15 +86,6 @@ export function QualityFollowUpBoard(props: Props) {
             placeholder={t('qualityNotes.followUp.search')}
             className="min-w-[14rem] flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
           />
-          <button
-            type="button"
-            title={t('qualityNotes.followUp.targetTitle')}
-            onClick={props.onOpenSettings}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-600 px-3 py-2 text-sm font-bold text-slate-200 hover:bg-slate-800"
-          >
-            <Settings2 className="h-4 w-4" />
-            {props.pageTarget ?? t('qualityNotes.followUp.cols.target')}
-          </button>
           <button
             type="button"
             onClick={props.onRefresh}

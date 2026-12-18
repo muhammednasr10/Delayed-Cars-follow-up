@@ -13,7 +13,7 @@ const STATUS_KINDS = ['new', 'study', 'closed']
 
 function matchesQuery(row: QualityFollowUpRow, term: string) {
   if (!term) return true
-  return [row.caseId, row.model, row.problem, row.defectType, row.defectPart, row.rootCause, row.reportStations, row.stations, row.assemblyStation, row.ownerName, row.vins]
+  return [row.caseId, row.model, row.problem, row.defectType, row.defectDetail, row.defectPart, row.rootCause, row.reportStations, row.stations, row.assemblyStation, row.ownerName, row.vins, ...(row.vinList ?? [])]
     .join(' ')
     .toLowerCase()
     .includes(term)

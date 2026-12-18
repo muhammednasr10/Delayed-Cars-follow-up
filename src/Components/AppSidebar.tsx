@@ -178,6 +178,12 @@ export function AppSidebar() {
       ]
     },
     {
+      key: 'oee',
+      label: t('nav.oee'),
+      visible: navLoading || canViewPage(pagePermForProduction('home')),
+      onNavigate: () => sidebarNav({ department: 'production', productionArea: 'assembly', productionPage: 'oee' })
+    },
+    {
       key: 'training',
       label: t('nav.training'),
       visible: navLoading || canViewPage(pagePermForProduction('training')),

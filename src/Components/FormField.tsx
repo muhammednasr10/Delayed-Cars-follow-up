@@ -6,20 +6,25 @@ export function inputCls(error?: string) {
 
 export function Field({
   label,
+  aside,
   required,
   error,
   children
 }: {
   label: string
+  aside?: ReactNode
   required?: boolean
   error?: string
   children: ReactNode
 }) {
   return (
     <label className="block space-y-1.5">
-      <span className="text-sm font-bold text-slate-300">
-        {label}
-        {required && <span className="text-red-400"> *</span>}
+      <span className="flex items-baseline justify-between gap-3 text-sm font-bold text-slate-300">
+        <span>
+          {label}
+          {required && <span className="text-red-400"> *</span>}
+        </span>
+        {aside}
       </span>
       {children}
       {error && <span className="block text-xs font-semibold text-red-400">{error}</span>}

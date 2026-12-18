@@ -1,18 +1,18 @@
-import { Microscope, Pencil, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { ClipboardList, Pencil, Trash2 } from 'lucide-react'
 import { useLang } from '../../i18n/LanguageContext'
 import { ExportableTable } from '../ExportableTable'
-import type { FollowUpRejectedScope } from '../../Utils/qualityFollowUpSheet'
+import { Modal } from '../Modal'
+import { followUpVehicleCount, followUpVinSlots, parseReportStationRejects } from '../../Utils/qualityFollowUpSheet'
 import type { FollowUpIndexedRow, FollowUpRowView } from '../../Utils/qualityFollowUpView'
 
-const COL_COUNT = 16
+const COL_COUNT = 14
 const FIT_CELL = 'px-1.5 py-2 text-center align-middle break-words'
 const ACTION_CELL = `${FIT_CELL} sticky end-0 z-20 shadow-[8px_0_12px_rgba(2,6,23,0.55)]`
 
 type Props = {
   items: FollowUpIndexedRow[]
   loading: boolean
-  rejectedScope: FollowUpRejectedScope
-  pageTarget: number | null
   onStartStudy: (item: FollowUpIndexedRow) => void
   onEdit: (item: FollowUpIndexedRow) => void
   onStudy: (item: FollowUpIndexedRow) => void
@@ -44,17 +44,25 @@ function InspectedSoFar({ inspected, target }: { inspected: string; target: stri
   return <span className={over ? 'font-black text-amber-300' : ''}>{inspectedText}</span>
 }
 
+function splitStations(value: string): string[] {
+  return value.split(/[,،]/).map(part => part.trim()).filter(Boolean)
+}
+
 export function QualityFollowUpTable({
   items,
   loading,
-  rejectedScope,
-  pageTarget,
   onStartStudy,
   onEdit,
   onStudy,
   onDelete
 }: Props) {
   const { t } = useLang()
+  const [stationsItem, setStationsItem] = useState<FollowUpIndexedRow | null>(null)
+  const [vinsItem, setVinsItem] = useState<FollowUpIndexedRow | null>(null)
+  const stationRow = stationsItem?.row
+  const vinNumbers = vinsItem ? followUpVinSlots(vinsItem.row).map(vin => vin.trim()).filter(Boolean) : []
+  const reportStations = stationRow ? parseReportStationRejects(stationRow) : []
+  const inspectionStations = stationRow ? splitStations(stationRow.stations) : []
 
   function columnStatusText(status: FollowUpRowView['status']): string {
     if (status.kind === 'closed') return t('qualityNotes.followUp.statusClosed')
@@ -70,24 +78,22 @@ export function QualityFollowUpTable({
       rowCount={loading ? 0 : items.length}
       className="card-industrial overflow-x-auto"
     >
-      <table className="w-full min-w-[84rem] table-fixed text-center text-xs">
+      <table className="w-full min-w-[72rem] table-fixed text-center text-xs">
         <colgroup>
-          <col className="w-[5%]" />
           <col className="w-[6%]" />
-          <col className="w-[9%]" />
-          <col className="w-[6%]" />
+          <col className="w-[7%]" />
+          <col className="w-[12%]" />
           <col className="w-[7%]" />
           <col className="w-[7%]" />
           <col className="w-[7%]" />
+          <col className="w-[8%]" />
+          <col className="w-[8%]" />
+          <col className="w-[6%]" />
+          <col className="w-[6%]" />
           <col className="w-[7%]" />
           <col className="w-[6%]" />
           <col className="w-[6%]" />
-          <col className="w-[6%]" />
-          <col className="w-[5%]" />
-          <col className="w-[5%]" />
-          <col className="w-[6%]" />
-          <col className="w-[6%]" />
-          <col className="w-[6%]" />
+          <col className="w-[7%]" />
         </colgroup>
         <thead className="bg-slate-950/90">
           <tr>
@@ -95,16 +101,14 @@ export function QualityFollowUpTable({
             <th className={`${FIT_CELL} font-black text-slate-400`}>{t('qualityNotes.followUp.cols.model')}</th>
             <th className={`${FIT_CELL} font-black text-slate-400`}>{t('qualityNotes.followUp.cols.problem')}</th>
             <th className={`${FIT_CELL} font-black text-slate-400`}>{t('qualityNotes.followUp.cols.problemClass')}</th>
-            <th className={`${FIT_CELL} font-black text-slate-400`}>{t('qualityNotes.followUp.cols.owner')}</th>
-            <th className={`${FIT_CELL} font-black text-slate-400`}>{t('qualityNotes.followUp.cols.vin')}</th>
+            <th className={`${FIT_CELL} font-black text-slate-400`}>{t('qualityNotes.followUp.cols.affectedCars')}</th>
             <th className={`${FIT_CELL} font-black text-slate-400`}>{t('qualityNotes.followUp.cols.rootCause')}</th>
-            <th className={`${FIT_CELL} font-black text-slate-400`}>{t('qualityNotes.followUp.cols.reportStations')}</th>
-            <th className={`${FIT_CELL} font-black text-slate-400`}>{t('qualityNotes.followUp.cols.stations')}</th>
             <th className={`${FIT_CELL} font-black text-slate-400`}>{t('qualityNotes.followUp.cols.assemblyStation')}</th>
             <th className={`${FIT_CELL} font-black text-slate-400`}>{t('qualityNotes.followUp.cols.progress')}</th>
             <th className={`${FIT_CELL} font-black text-slate-400`}>{t('qualityNotes.followUp.cols.rejected')}</th>
             <th className={`${FIT_CELL} font-black text-slate-400`}>{t('qualityNotes.followUp.cols.start')}</th>
             <th className={`${FIT_CELL} font-black text-slate-400`}>{t('qualityNotes.followUp.cols.closure')}</th>
+            <th className={`${FIT_CELL} font-black text-slate-400`}>{t('qualityNotes.followUp.cols.studyCount')}</th>
             <th className={`${FIT_CELL} font-black text-slate-400`}>{t('qualityNotes.followUp.cols.status')}</th>
             <th className={`${ACTION_CELL} bg-slate-950 font-black text-slate-400`}>{t('common.actions')}</th>
           </tr>
@@ -126,6 +130,7 @@ export function QualityFollowUpTable({
             items.map(item => {
               const { row, view } = item
               const rejectedHot = view.rejectedOver
+              const carCount = followUpVehicleCount(row)
               return (
                 <tr
                   key={row.caseId || row.problem}
@@ -135,10 +140,18 @@ export function QualityFollowUpTable({
                     {cell(row.caseId)}
                   </td>
                   <td className={`${FIT_CELL} text-slate-200`}>{cell(row.model)}</td>
-                  <td className={`${FIT_CELL} text-slate-100`} title={[row.defectType, row.defectPart].filter(Boolean).join(' — ') || row.problem}>
-                    <div>{cell(row.defectType || row.problem)}</div>
-                    {row.defectPart?.trim() && <div className="text-[10px] text-cyan-200">{row.defectPart}</div>}
-                    {row.photoUrl && <img src={row.photoUrl} alt="" className="mx-auto mt-1 h-10 w-10 rounded object-cover" />}
+                  <td className={FIT_CELL}>
+                    <button
+                      type="button"
+                      onClick={() => setStationsItem(item)}
+                      title={[row.defectType, row.defectDetail, row.defectPart].filter(Boolean).join(' — ') || row.problem}
+                      className="w-full rounded-lg px-1 py-1 text-slate-100 hover:bg-cyan-500/10 hover:text-cyan-100"
+                    >
+                      <div className="font-bold">{cell(row.defectType || row.problem)}</div>
+                      {row.defectDetail?.trim() && <div className="text-[10px] text-slate-300">{row.defectDetail}</div>}
+                      {row.defectPart?.trim() && <div className="text-[10px] text-cyan-200">{row.defectPart}</div>}
+                      {row.photoUrl && <img src={row.photoUrl} alt="" className="mx-auto mt-1 h-10 w-10 rounded object-cover" />}
+                    </button>
                   </td>
                   <td className={FIT_CELL}>
                     {row.problemClass ? (
@@ -149,27 +162,27 @@ export function QualityFollowUpTable({
                       '—'
                     )}
                   </td>
-                  <td className={`${FIT_CELL} text-slate-200`}>{cell(row.ownerName)}</td>
-                  <td className={`${FIT_CELL} font-mono text-slate-300`} dir="ltr" title={row.vins}>
-                    {cell(row.vins)}
+                  <td className={`${FIT_CELL} font-mono`} dir="ltr">
+                    {carCount > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setVinsItem(item)}
+                        className="font-bold text-cyan-100 hover:underline"
+                      >
+                        {carCount}
+                      </button>
+                    ) : (
+                      <span className="text-slate-200">—</span>
+                    )}
                   </td>
                   <td className={`${FIT_CELL} text-slate-300`} title={view.rootCause}>
                     {cell(view.rootCause)}
-                  </td>
-                  <td
-                    className={`${FIT_CELL} ${rejectedScope === 'station' && rejectedHot ? 'font-black text-rose-300' : 'text-slate-300'}`}
-                    title={view.reportTitle}
-                  >
-                    {cell(view.reportTitle)}
-                  </td>
-                  <td className={`${FIT_CELL} text-slate-300`} title={row.stations}>
-                    {cell(row.stations)}
                   </td>
                   <td className={`${FIT_CELL} text-slate-300`} title={row.assemblyStation}>
                     {cell(row.assemblyStation)}
                   </td>
                   <td className={`${FIT_CELL} font-mono text-slate-200`} dir="ltr" title={t('qualityNotes.followUp.cols.inspectedHint')}>
-                    <InspectedSoFar inspected={view.inspected} target={pageTarget ?? row.targetQty.trim()} />
+                    <InspectedSoFar inspected={view.inspected} target={view.target ?? ''} />
                   </td>
                   <td
                     className={`${FIT_CELL} ${rejectedHot ? 'font-black text-rose-300' : 'text-slate-300'}`}
@@ -189,18 +202,19 @@ export function QualityFollowUpTable({
                   <td
                     className={`${FIT_CELL} text-slate-300`}
                     dir="ltr"
-                        title={
-                          view.late
-                            ? t('qualityNotes.followUp.closureLate')
-                            : view.closure.projected
-                              ? t('qualityNotes.followUp.closureExpected')
-                              : t('qualityNotes.followUp.closureReached')
-                        }
+                        title={view.closure.text ? t('qualityNotes.followUp.lastAppearance') : undefined}
                       >
                         <span className={view.late ? 'font-black text-rose-300' : ''}>{cell(view.closure.text)}</span>
                   </td>
+                  <td className={`${FIT_CELL} font-mono text-slate-200`} dir="ltr">
+                    {view.studyCount}
+                  </td>
                   <td className={FIT_CELL}>
-                    {view.status.kind === 'new' ? (
+                    {view.status.kind === 'closed' ? (
+                      <span className={`inline-flex max-w-full whitespace-normal rounded-full px-2 py-1 text-[11px] font-bold leading-tight ring-1 ${columnStatusClass(view.status)}`}>
+                        {columnStatusText(view.status)}
+                      </span>
+                    ) : (
                       <button
                         type="button"
                         onClick={() => onStartStudy(item)}
@@ -208,10 +222,6 @@ export function QualityFollowUpTable({
                       >
                         {columnStatusText(view.status)}
                       </button>
-                    ) : (
-                      <span className={`inline-flex max-w-full whitespace-normal rounded-full px-2 py-1 text-[11px] font-bold leading-tight ring-1 ${columnStatusClass(view.status)}`}>
-                        {columnStatusText(view.status)}
-                      </span>
                     )}
                     {view.ageDays != null && (
                       <div className="mt-1 text-[10px] font-bold text-slate-400">
@@ -226,11 +236,12 @@ export function QualityFollowUpTable({
                       </button>
                       <button
                         type="button"
-                        title={t('qualityNotes.followUp.study')}
+                        title={t('qualityNotes.followUp.studyLog')}
+                        aria-label={t('qualityNotes.followUp.studyLog')}
                         onClick={() => onStudy(item)}
                         className="rounded-lg p-1.5 text-violet-200 hover:bg-violet-500/20"
                       >
-                        <Microscope className="h-4 w-4" />
+                        <ClipboardList className="h-4 w-4" />
                       </button>
                       <button type="button" title={t('common.delete')} onClick={() => onDelete(item)} className="rounded-lg p-1.5 text-red-300 hover:bg-red-500/20">
                         <Trash2 className="h-4 w-4" />
@@ -243,6 +254,85 @@ export function QualityFollowUpTable({
           )}
         </tbody>
       </table>
+      <Modal
+        open={stationRow != null}
+        title={cell(stationRow?.defectType || stationRow?.problem)}
+        subtitle={stationRow?.caseId || undefined}
+        onClose={() => setStationsItem(null)}
+        maxWidthClass="max-w-lg"
+      >
+        {stationRow && (
+          <div className="space-y-4 text-start">
+            <section className="space-y-1.5">
+              <h4 className="text-sm font-black text-slate-300">{t('qualityNotes.followUp.ownerQuality')}</h4>
+              <p className="rounded-lg border border-slate-700 bg-slate-950/70 px-3 py-2 text-sm font-bold text-slate-100">
+                {cell(stationRow.ownerName)}
+              </p>
+            </section>
+            <section className="space-y-1.5">
+              <h4 className="text-sm font-black text-slate-300">{t('qualityNotes.followUp.cols.reportStations')}</h4>
+              {reportStations.length === 0 ? (
+                <p className="text-sm text-slate-500">—</p>
+              ) : (
+                <ul className="space-y-1">
+                  {reportStations.map(item => (
+                    <li
+                      key={item.station}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-slate-700 bg-slate-950/70 px-3 py-2"
+                    >
+                      <span className="text-sm font-bold text-slate-100">{item.station}</span>
+                      <span className="text-end">
+                        <span className="block text-[10px] font-bold text-slate-400">{t('qualityNotes.followUp.cols.rejectedAtStation')}</span>
+                        <span className="font-mono text-sm font-black text-cyan-200" dir="ltr">
+                          {item.qty.trim() || '—'}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <section className="space-y-1.5">
+              <h4 className="text-sm font-black text-slate-300">{t('qualityNotes.followUp.cols.stations')}</h4>
+              {inspectionStations.length === 0 ? (
+                <p className="text-sm text-slate-500">—</p>
+              ) : (
+                <ul className="space-y-1">
+                  {inspectionStations.map(station => (
+                    <li key={station} className="rounded-lg border border-slate-700 bg-slate-950/70 px-3 py-2 text-sm font-bold text-slate-100">
+                      {station}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+        )}
+        </Modal>
+      <Modal
+        open={vinsItem != null}
+        title={t('qualityNotes.followUp.vinOpen')}
+        subtitle={vinsItem?.row.caseId || undefined}
+        onClose={() => setVinsItem(null)}
+        maxWidthClass="max-w-md"
+        zIndexClass="z-[140]"
+      >
+        {vinNumbers.length === 0 ? (
+          <p className="text-sm text-slate-500">—</p>
+        ) : (
+          <ul className="space-y-1">
+            {vinNumbers.map((vin, index) => (
+              <li
+                key={`${vin}-${index}`}
+                className="rounded-lg border border-slate-700 bg-slate-950/70 px-3 py-2 font-mono text-sm font-bold text-slate-100"
+                dir="ltr"
+              >
+                {vin}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Modal>
     </ExportableTable>
   )
 }

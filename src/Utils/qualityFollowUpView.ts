@@ -5,25 +5,26 @@ import { fishboneCauseSummary, parseQualityNoteFishbone } from './qualityNoteFis
 import {
   followUpColumnStatus,
   followUpRowKey,
+  followUpStudies,
   studyDraftFor,
   type FollowUpActionRecord
 } from './qualityFollowUpActions'
 import {
   countAssemblyExitInspected,
   formatFollowUpDay,
-  inspectedTargetClosure,
   parseFollowUpDate,
   type InspectedModel
 } from './qualityFollowUpInspected'
 import {
-  followUpRejectedMeasure,
+  followUpRejectedCount,
+  followUpTargetQty,
   parseReportStationRejects,
   reportRejectsPayload,
-  type FollowUpRejectedScope,
   type QualityFollowUpRow
 } from './qualityFollowUpSheet'
 import { normalizeStationType } from './stationDisplay'
 import { formatStationReferenceCode } from './stationHierarchy'
+import { isMasterReferenceStation } from './stationMaster'
 
 export type FollowUpStatKey = 'open' | 'rejected' | 'study' | 'closed'
 export type FollowUpOptionSkip = 'model' | 'status' | 'class' | 'station'
@@ -44,8 +45,6 @@ export type FollowUpViewContext = {
   models: InspectedModel[]
   pageTarget: number | null
   modelTargets: Record<string, number>
-  rejectedLimit: number | null
-  rejectedScope: FollowUpRejectedScope
   today: string
 }
 
@@ -60,6 +59,7 @@ export type FollowUpRowView = {
   reportTitle: string
   late: boolean
   ageDays: number | null
+  studyCount: number
 }
 
 export type FollowUpIndexedRow = {
@@ -79,6 +79,11 @@ function stationChoice(station: Station): string {
   return name ? `${code} · ${name}` : code
 }
 
+/** اسم المحطة مجرد كود زي ST-12، مش اسم نقطة الجودة. */
+function isPlainStationCode(name: string): boolean {
+  return /^(ST|PBS|QP)-?\d+$/i.test(name.trim().replace(/\s+/g, ''))
+}
+
 function choicesFor(stations: Station[], accept: (station: Station) => boolean): string[] {
   const active = stations.filter(station => station.is_active)
   const matched = active.filter(accept)
@@ -86,9 +91,38 @@ function choicesFor(stations: Station[], accept: (station: Station) => boolean):
   return [...new Set(source.map(stationChoice))].sort((a, b) => a.localeCompare(b, 'en'))
 }
 
+/** نقطة الجودة نفسها متسجلة بأكتر من اسم، زي QP1 · ST-12 و QP1 · نقطة جودة تريم أ. */
+function qualityStationChoices(stations: Station[]): string[] {
+  const active = stations.filter(station => station.is_active)
+  const matched = active.filter(station => normalizeStationType(station.station_type) === 'quality')
+  const source = matched.length > 0 ? matched : active
+  const byCode = new Map<string, Station[]>()
+  for (const station of source) {
+    const code = formatStationReferenceCode(station.station_number)
+    const list = byCode.get(code) ?? []
+    list.push(station)
+    byCode.set(code, list)
+  }
+  return [...byCode.entries()]
+    .map(([code, group]) => {
+      const station = [...group].sort((a, b) => {
+        const aPlain = isPlainStationCode(a.station_name ?? '') ? 1 : 0
+        const bPlain = isPlainStationCode(b.station_name ?? '') ? 1 : 0
+        if (aPlain !== bPlain) return aPlain - bPlain
+        const aMaster = isMasterReferenceStation(a) ? 0 : 1
+        const bMaster = isMasterReferenceStation(b) ? 0 : 1
+        if (aMaster !== bMaster) return aMaster - bMaster
+        return (a.sort_order ?? 0) - (b.sort_order ?? 0)
+      })[0]
+      const name = station.station_name?.trim()
+      return name ? `${code} · ${name}` : code
+    })
+    .sort((a, b) => a.localeCompare(b, 'en'))
+}
+
 export function followUpStationChoices(stations: Station[]) {
   return {
-    inspection: choicesFor(stations, station => normalizeStationType(station.station_type) === 'quality'),
+    inspection: qualityStationChoices(stations),
     assembly: choicesFor(stations, station => {
       const type = normalizeStationType(station.station_type)
       return type === 'main_line' || type === 'side_assembly'
@@ -147,17 +181,10 @@ export function followUpRowView(row: QualityFollowUpRow, ctx: FollowUpViewContex
   const action = ctx.actions[followUpRowKey(row)]
   const counted = ctx.exitReady ? countAssemblyExitInspected(row, ctx.exitDays, ctx.models, ctx.today) : null
   const inspected = counted == null ? row.inspectedQty.trim() : String(counted)
-  const parsedTarget = Number(row.targetQty)
-  const rowTarget = Number.isFinite(parsedTarget) && parsedTarget > 0 ? parsedTarget : null
-  const target = followUpModelTarget(row.model, ctx.modelTargets, ctx.pageTarget ?? rowTarget)
-  const found = ctx.exitReady && target != null ? inspectedTargetClosure(row, ctx.exitDays, ctx.models, target, ctx.today) : null
-  const storedClosure = parseFollowUpDate(row.targetClosure)
-  const closureIso = found?.date ?? (ctx.exitReady && target != null ? null : storedClosure)
-  const projected = found ? found.projected : Boolean(storedClosure)
-  const closure = closureIso
-    ? { text: found || !row.targetClosure.trim() ? formatFollowUpDay(closureIso) : row.targetClosure.trim(), projected }
-    : { text: '', projected: false }
-  const rejected = followUpRejectedMeasure(row, ctx.rejectedScope)
+  const target = Number(followUpTargetQty(row.targetQty))
+  const appearance = parseFollowUpDate(row.lastRecurrence)
+  const closure = { text: appearance ? formatFollowUpDay(appearance) : '', projected: false }
+  const rejected = followUpRejectedCount(row)
   const status = followUpColumnStatus({
       study8d: action?.study8d,
       studyStarted: Boolean(action?.studyStarted || action?.studyStatus || action?.study8d),
@@ -165,8 +192,7 @@ export function followUpRowView(row: QualityFollowUpRow, ctx: FollowUpViewContex
       rootCause: row.rootCause,
       inspected: asNumber(inspected),
       target,
-    rejected: rejected ?? 0,
-    rejectedLimit: ctx.rejectedLimit
+    rejected
   })
   return {
     status,
@@ -174,13 +200,14 @@ export function followUpRowView(row: QualityFollowUpRow, ctx: FollowUpViewContex
     target,
     closure,
     rejectedTotal: reportRejectsPayload(parseReportStationRejects(row), row.rejectedQty).rejectedQty,
-    rejectedOver: ctx.rejectedLimit != null && rejected != null && rejected >= ctx.rejectedLimit,
+    rejectedOver: rejected >= 1,
     rootCause: shownRootCause(row, action),
     reportTitle: parseReportStationRejects(row)
       .map(item => (item.qty ? `${item.station} (${item.qty})` : item.station))
       .join('، '),
-    late: status.kind !== 'closed' && projected && closureIso != null && closureIso < ctx.today,
-    ageDays: status.kind === 'closed' ? null : followUpOpenDays(row.actionStart, ctx.today)
+    late: false,
+    ageDays: status.kind === 'closed' ? null : followUpOpenDays(row.actionStart, ctx.today),
+    studyCount: followUpStudies(action).length
   }
 }
 

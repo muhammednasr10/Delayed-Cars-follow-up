@@ -9,6 +9,7 @@ import {
   Car,
   ClipboardList,
   Factory,
+  Gauge,
   Home,
   List,
   MessageSquare,
@@ -275,6 +276,17 @@ export function useDepartmentNavPages() {
             }
           ].filter(c => c.visible !== false)
         },
+        ...(area === 'assembly'
+          ? [
+              {
+                key: 'oee',
+                label: t('nav.oee'),
+                icon: Gauge,
+                visible: navLoading || canViewPage(pagePermForProduction('home')),
+                onNavigate: () => go({ productionPage: 'oee' })
+              }
+            ]
+          : []),
         {
           key: 'training',
           label: t('nav.training'),

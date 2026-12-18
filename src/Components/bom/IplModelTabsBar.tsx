@@ -1,4 +1,5 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { useLang } from '../../i18n/LanguageContext'
 import type { VehicleModel } from '../../Types/settings'
 import { buildModelFamilyGroups, isGdAggregateFamily } from '../../Utils/vehicleModelHierarchy'
@@ -10,10 +11,22 @@ type Props = {
   onToggleModel: (modelName: string) => void
   onToggleFamily: (variantNames: string[]) => void
   compact?: boolean
+  showHint?: boolean
+  variantsCollapsible?: boolean
 }
 
-export function IplModelTabsBar({ models, allModels, openTabs, onToggleModel, onToggleFamily, compact = false }: Props) {
+export function IplModelTabsBar({
+  models,
+  allModels,
+  openTabs,
+  onToggleModel,
+  onToggleFamily,
+  compact = false,
+  showHint = true,
+  variantsCollapsible = false
+}: Props) {
   const { t } = useLang()
+  const [variantsOpen, setVariantsOpen] = useState(false)
   const openSet = new Set(openTabs)
   const variantIds = useMemo(() => new Set(models.map(m => m.id)), [models])
 
@@ -76,10 +89,21 @@ export function IplModelTabsBar({ models, allModels, openTabs, onToggleModel, on
       )}
 
       <div>
-        <span className={`block font-bold uppercase text-cyan-300 ${compact ? 'mb-1 text-[10px]' : 'mb-2 text-[10px]'}`}>
-          {t('bom.iplModelPick')}
-        </span>
-        <div className={chipRow}>
+        {variantsCollapsible ? (
+          <button
+            type="button"
+            onClick={() => setVariantsOpen(open => !open)}
+            className={`flex items-center gap-1 font-bold uppercase text-cyan-300 ${compact ? 'mb-1 text-[10px]' : 'mb-2 text-[10px]'}`}
+          >
+            <ChevronDown className={`h-3.5 w-3.5 transition ${variantsOpen ? '' : '-rotate-90'}`} />
+            {t('bom.iplModelPick')}
+          </button>
+        ) : (
+          <span className={`block font-bold uppercase text-cyan-300 ${compact ? 'mb-1 text-[10px]' : 'mb-2 text-[10px]'}`}>
+            {t('bom.iplModelPick')}
+          </span>
+        )}
+        {(!variantsCollapsible || variantsOpen) && <div className={chipRow}>
           {families.map(({ variants }) =>
             variants.map(m => {
               const open = openSet.has(m.name)
@@ -116,8 +140,8 @@ export function IplModelTabsBar({ models, allModels, openTabs, onToggleModel, on
               </button>
             )
           })}
-        </div>
-        {compact ? null : <p className="mt-1.5 text-[10px] text-slate-600">{t('bom.iplModelTabsHint')}</p>}
+        </div>}
+        {compact || !showHint ? null : <p className="mt-1.5 text-[10px] text-slate-600">{t('bom.iplModelTabsHint')}</p>}
       </div>
     </div>
   )
